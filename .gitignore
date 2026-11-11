@@ -15,6 +15,9 @@ nb-configuration.xml
 # SDD controller workspace (git-ignored scratch per plan)
 .superpowers/
 
+# Dokumen laporan dan screenshot (generated)
+laporan/
+
 # OS / IDE
 .DS_Store
 Thumbs.db
