@@ -117,7 +117,7 @@ public class FormUser extends JPanel {
 
         txtUsername = NeoFormStyle.field("username");
         txtNama = NeoFormStyle.field("nama_lengkap");
-        cmbRole = new JComboBox<>(new String[]{"Admin", "Kasir"});
+        cmbRole = new JComboBox<>(new String[]{"Admin", "Kasir", "Pimpinan"});
         cmbRole.setName("role");
         NeoFormStyle.styleCombo(cmbRole);
         txtPassword = new JPasswordField(16);

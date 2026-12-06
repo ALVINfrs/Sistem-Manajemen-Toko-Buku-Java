@@ -105,7 +105,7 @@ public class LoginPage extends JPanel {
         form.add(btnDaftar);
         form.add(Box.createVerticalStrut(16));
 
-        JLabel hint = new JLabel("Masuk sebagai Admin atau Kasir.");
+        JLabel hint = new JLabel("Masuk sebagai Admin, Kasir, atau Pimpinan.");
         hint.setFont(NeoBrutalTheme.mono(10));
         hint.setForeground(new Color(90, 90, 90));
         hint.setAlignmentX(Component.LEFT_ALIGNMENT);

@@ -116,7 +116,7 @@ public class RegisterPage extends JPanel {
         form.add(btnBack);
         form.add(Box.createVerticalStrut(14));
 
-        JLabel hint = new JLabel("Akun baru otomatis menjadi Kasir.");
+        JLabel hint = new JLabel("Akun baru otomatis menjadi Kasir. Akun Pimpinan dibuat oleh Admin.");
         hint.setFont(NeoBrutalTheme.mono(10));
         hint.setForeground(new Color(90, 90, 90));
         hint.setAlignmentX(Component.LEFT_ALIGNMENT);
