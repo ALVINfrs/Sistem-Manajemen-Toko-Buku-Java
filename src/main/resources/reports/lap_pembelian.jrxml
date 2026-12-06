@@ -6,6 +6,8 @@
   <parameter name="KOTA" class="java.lang.String"/>
   <parameter name="TGL_CETAK" class="java.lang.String"/>
   <parameter name="PETUGAS" class="java.lang.String"/>
+  <parameter name="PIMPINAN" class="java.lang.String"/>
+  <parameter name="TGL_TTD" class="java.lang.String"/>
   <field name="noFaktur" class="java.lang.String"/>
   <field name="tanggal" class="java.time.LocalDateTime"/>
   <field name="supplier" class="java.lang.String"/>
@@ -52,10 +54,10 @@
     <staticText><reportElement x="30" y="59" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><text><![CDATA[Kasir / Petugas Admin]]></text></staticText>
     <textField><reportElement x="30" y="112" width="160" height="16"/><textElement textAlignment="Center"><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA["( " + $P{PETUGAS} + " )"]]></textFieldExpression></textField>
 
-    <textField><reportElement x="325" y="45" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><textFieldExpression><![CDATA[$P{KOTA} + ", " + $P{TGL_CETAK}]]></textFieldExpression></textField>
+    <textField><reportElement x="325" y="45" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><textFieldExpression><![CDATA[$P{KOTA} + ", " + $P{TGL_TTD}]]></textFieldExpression></textField>
     <staticText><reportElement x="325" y="59" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><text><![CDATA[Menyetujui,]]></text></staticText>
-    <staticText><reportElement x="325" y="73" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><text><![CDATA[Kepala Toko]]></text></staticText>
-    <staticText><reportElement x="325" y="112" width="160" height="16"/><textElement textAlignment="Center"><font size="9" isBold="true"/></textElement><text><![CDATA[( Kepala Toko Almira )]]></text></staticText>
+    <staticText><reportElement x="325" y="73" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><text><![CDATA[Pimpinan]]></text></staticText>
+    <textField><reportElement x="325" y="112" width="160" height="16"/><textElement textAlignment="Center"><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA["( " + $P{PIMPINAN} + " )"]]></textFieldExpression></textField>
   </band></summary>
   
 </jasperReport>
