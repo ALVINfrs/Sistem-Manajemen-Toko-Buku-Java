@@ -189,35 +189,37 @@ public class MenuUtama extends JFrame {
         sidebar.add(btnDashboard);
         sidebar.add(Box.createVerticalStrut(6));
 
-        if (Sesi.isAdmin()) {
-            sidebar.add(lblMaster);
+        if (!Sesi.isPimpinan()) {
+            if (Sesi.isAdmin()) {
+                sidebar.add(lblMaster);
+                sidebar.add(Box.createVerticalStrut(2));
+                sidebar.add(btnBuku);
+                sidebar.add(Box.createVerticalStrut(2));
+                sidebar.add(btnKategori);
+                sidebar.add(Box.createVerticalStrut(2));
+                sidebar.add(btnPenerbit);
+                sidebar.add(Box.createVerticalStrut(2));
+                sidebar.add(btnSupplier);
+                sidebar.add(Box.createVerticalStrut(2));
+                sidebar.add(btnAtk);
+                sidebar.add(Box.createVerticalStrut(2));
+                sidebar.add(btnUser);
+                sidebar.add(Box.createVerticalStrut(6));
+            }
+
+            sidebar.add(lblTransaksi);
             sidebar.add(Box.createVerticalStrut(2));
-            sidebar.add(btnBuku);
+            sidebar.add(btnPenjualan);
             sidebar.add(Box.createVerticalStrut(2));
-            sidebar.add(btnKategori);
+            if (Sesi.isAdmin()) {
+                sidebar.add(btnPembelian);
+                sidebar.add(Box.createVerticalStrut(2));
+            }
+            sidebar.add(btnRetur);
             sidebar.add(Box.createVerticalStrut(2));
-            sidebar.add(btnPenerbit);
-            sidebar.add(Box.createVerticalStrut(2));
-            sidebar.add(btnSupplier);
-            sidebar.add(Box.createVerticalStrut(2));
-            sidebar.add(btnAtk);
-            sidebar.add(Box.createVerticalStrut(2));
-            sidebar.add(btnUser);
+            sidebar.add(btnRiwayat);
             sidebar.add(Box.createVerticalStrut(6));
         }
-
-        sidebar.add(lblTransaksi);
-        sidebar.add(Box.createVerticalStrut(2));
-        sidebar.add(btnPenjualan);
-        sidebar.add(Box.createVerticalStrut(2));
-        if (Sesi.isAdmin()) {
-            sidebar.add(btnPembelian);
-            sidebar.add(Box.createVerticalStrut(2));
-        }
-        sidebar.add(btnRetur);
-        sidebar.add(Box.createVerticalStrut(2));
-        sidebar.add(btnRiwayat);
-        sidebar.add(Box.createVerticalStrut(6));
 
         sidebar.add(lblLaporan);
         sidebar.add(Box.createVerticalStrut(2));
@@ -424,6 +426,8 @@ public class MenuUtama extends JFrame {
                 lblRole.setBackground(NeoBrutalTheme.WARNING);
             } else if ("KASIR".equalsIgnoreCase(role)) {
                 lblRole.setBackground(NeoBrutalTheme.BRAND_TEAL);
+            } else if ("PIMPINAN".equalsIgnoreCase(role)) {
+                lblRole.setBackground(NeoBrutalTheme.SUCCESS);
             } else {
                 lblRole.setBackground(NeoBrutalTheme.SURFACE);
             }
