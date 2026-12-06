@@ -34,9 +34,12 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignS;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignT;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignV;
 import org.kordamp.ikonli.swing.FontIcon;
+import model.PendingTtd;
 import util.AppConfig;
 import util.Motion;
 import util.NeoBrutalTheme;
+import util.PendingTtdHelper;
+import util.PeriodeData;
 import util.Sesi;
 
 public class MenuUtama extends JFrame {
@@ -50,6 +53,7 @@ public class MenuUtama extends JFrame {
     private final MotionPanel content;
     private Timer transitionTimer;
     private Timer clockTimer;
+    private Timer notifTimer;
     private JButton currentActive;
     private final List<JButton> modulButtons = new ArrayList<>();
     private SidebarButton btnDashboard;
@@ -66,6 +70,7 @@ public class MenuUtama extends JFrame {
     private SidebarButton btnLaporan;
     private NeoButton btnLogout;
     private NeoButton btnProfil;
+    private NeoButton btnNotifikasi;
     private JLabel lblNama;
     private JLabel lblRole;
     private JLabel lblJam;
@@ -117,7 +122,7 @@ public class MenuUtama extends JFrame {
 
         btnDashboard.addActionListener(e -> {
             setActive(btnDashboard);
-            bukaModul("view.FormDashboard", "Dashboard");
+            tampilkanDashboard();
         });
         btnBuku.addActionListener(e -> {
             setActive(btnBuku);
@@ -161,7 +166,7 @@ public class MenuUtama extends JFrame {
         });
         btnLaporan.addActionListener(e -> {
             setActive(btnLaporan);
-            bukaModul("view.FormLaporan", "Laporan");
+            bukaLaporan(null, null, null, null);
         });
         btnLogout.addActionListener(e -> {
             Sesi.clear();
@@ -267,8 +272,57 @@ public class MenuUtama extends JFrame {
         getContentPane().add(mainArea, BorderLayout.CENTER);
 
         refreshProfil();
+        refreshNotifikasi();
+        if (btnNotifikasi != null) {
+            notifTimer = new Timer(60_000, e -> refreshNotifikasi());
+            notifTimer.start();
+        }
         setActive(btnDashboard);
-        bukaModul("view.FormDashboard", "Dashboard");
+        tampilkanDashboard();
+    }
+
+    private void tampilkanDashboard() {
+        if (Sesi.isPimpinan()) {
+            setContent(new FormDashboardPimpinan(this::bukaLaporanDariPending));
+        } else {
+            bukaModul("view.FormDashboard", "Dashboard");
+        }
+    }
+
+    private void bukaLaporan(String jenis, String filter, LocalDate dari, LocalDate sampai) {
+        setActive(btnLaporan);
+        setContent(new FormLaporan(jenis, filter, dari, sampai, this::refreshNotifikasi));
+    }
+
+    private void bukaLaporanDariPending(PendingTtd p) {
+        if (p == null) {
+            return;
+        }
+        bukaLaporan(p.getJenis(), p.getFilter(), p.getPeriodeDari(), p.getPeriodeSampai());
+    }
+
+    private void refreshNotifikasi() {
+        if (btnNotifikasi == null) {
+            return;
+        }
+        try {
+            int count = PendingTtdHelper.hitungPeriode(
+                    PeriodeData.awalBulanAktif(), PeriodeData.akhirBulanAktif()).size();
+            btnNotifikasi.setText(count > 0 ? "Notifikasi (" + count + ")" : "Notifikasi");
+        } catch (RuntimeException ex) {
+            btnNotifikasi.setText("Notifikasi");
+        }
+    }
+
+    @Override
+    public void dispose() {
+        if (notifTimer != null) {
+            notifTimer.stop();
+        }
+        if (clockTimer != null) {
+            clockTimer.stop();
+        }
+        super.dispose();
     }
 
     private JPanel buildBrand() {
@@ -358,6 +412,22 @@ public class MenuUtama extends JFrame {
 
         JPanel pnlKanan = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         pnlKanan.setOpaque(false);
+
+        if (Sesi.isPimpinan()) {
+            btnNotifikasi = new NeoButton("Notifikasi",
+                    FontIcon.of(MaterialDesignB.BELL, 16, NeoBrutalTheme.INK),
+                    NeoBrutalTheme.WARNING);
+            btnNotifikasi.setName("btnNotifikasi");
+            btnNotifikasi.setFont(NeoBrutalTheme.display(11));
+            btnNotifikasi.addActionListener(e -> {
+                List<PendingTtd> pending = PendingTtdHelper.hitungPeriode(
+                        PeriodeData.awalBulanAktif(), PeriodeData.akhirBulanAktif());
+                new PendingTtdDialog(MenuUtama.this, pending,
+                        MenuUtama.this::bukaLaporanDariPending).setVisible(true);
+                refreshNotifikasi();
+            });
+            pnlKanan.add(btnNotifikasi);
+        }
 
         JPanel pnlWaktu = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 4));
         pnlWaktu.setBackground(NeoBrutalTheme.SURFACE);
