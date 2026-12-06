@@ -53,6 +53,12 @@ public class ReportHelper {
                     ? util.Sesi.userLogin.getNamaLengkap() : "Petugas Kasir / Admin";
             p.put("PETUGAS", nama);
         }
+        if (!p.containsKey("PIMPINAN")) {
+            p.put("PIMPINAN", "................................");
+        }
+        if (!p.containsKey("TGL_TTD")) {
+            p.put("TGL_TTD", "................................");
+        }
         JasperReport jr = JasperCompileManager.compileReport(ReportHelper.class.getResourceAsStream(jrxmlPath));
         return JasperFillManager.fillReport(jr, p, new JRBeanCollectionDataSource(data));
     }
