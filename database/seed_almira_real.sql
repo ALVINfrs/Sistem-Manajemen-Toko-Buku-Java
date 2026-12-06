@@ -23,7 +23,8 @@ START TRANSACTION;
 -- USERS
 INSERT INTO users (id_user, username, password, nama_lengkap, role) VALUES
 (1, 'admin', SHA2('admin123', 256), 'Administrator', 'Admin'),
-(2, 'kasir', SHA2('kasir123', 256), 'Kasir Demo', 'Kasir');
+(2, 'kasir', SHA2('kasir123', 256), 'Kasir Demo', 'Kasir'),
+(3, 'pimpinan', SHA2('pimpinan123', 256), 'Pimpinan Toko', 'Pimpinan');
 
 INSERT INTO kategori (id_kategori, nama_kategori, deskripsi) VALUES
 (1, 'Buku SD', 'Buku pelajaran dan pendamping untuk sekolah dasar'),

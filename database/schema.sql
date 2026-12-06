@@ -3,7 +3,7 @@ CREATE TABLE users (
     username VARCHAR(50) UNIQUE NOT NULL,
     password VARCHAR(255) NOT NULL,
     nama_lengkap VARCHAR(100) NOT NULL,
-    role ENUM('Admin','Kasir') NOT NULL,
+    role ENUM('Admin','Kasir','Pimpinan') NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -104,4 +104,5 @@ CREATE TABLE retur (
 );
 
 INSERT INTO users (username, password, nama_lengkap, role)
-VALUES ('admin', 'admin123', 'Administrator', 'Admin');
+VALUES ('admin', 'admin123', 'Administrator', 'Admin'),
+       ('pimpinan', SHA2('pimpinan123', 256), 'Pimpinan Toko', 'Pimpinan');

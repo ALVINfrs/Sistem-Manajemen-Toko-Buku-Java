@@ -40,6 +40,9 @@ UPDATE users SET password = SHA2('admin123', 256) WHERE username = 'admin';
 -- Kasir demo (id fresh = 2).
 INSERT IGNORE INTO users (username, password, nama_lengkap, role)
 VALUES ('kasir', SHA2('kasir123', 256), 'Kasir Demo', 'Kasir');
+-- Pimpinan (read-only, penanda tangan laporan).
+INSERT IGNORE INTO users (username, password, nama_lengkap, role)
+VALUES ('pimpinan', SHA2('pimpinan123', 256), 'Pimpinan Toko', 'Pimpinan');
 
 -- ---------- KATEGORI (6, master, IGNORE) -> id 1..6 ----------
 INSERT IGNORE INTO kategori (nama_kategori) VALUES
