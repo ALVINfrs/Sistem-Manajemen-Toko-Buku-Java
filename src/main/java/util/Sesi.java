@@ -7,4 +7,13 @@ public class Sesi {
     public static boolean isAdmin() {
         return role != null && ("admin".equalsIgnoreCase(role) || "administrator".equalsIgnoreCase(role));
     }
+    public static boolean isPimpinan() {
+        return role != null && "pimpinan".equalsIgnoreCase(role);
+    }
+    public static boolean bisaLihatSemuaLaporan() {
+        return isAdmin() || isPimpinan();
+    }
+    public static boolean bisaTandaTangan() {
+        return isPimpinan();
+    }
 }
