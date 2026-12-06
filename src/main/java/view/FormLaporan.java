@@ -531,6 +531,7 @@ public class FormLaporan extends JPanel {
         JButton btnSegarkan = styledButton("Segarkan",
                 FontIcon.of(MaterialDesignR.REFRESH, 16, NeoBrutalTheme.INK),
                 NeoBrutalTheme.SECONDARY);
+        btnSegarkan.setName("btnSegarkan");
         btnSegarkan.addActionListener(e -> muatData());
 
         JButton btnPrint = styledButton("Pratinjau PDF",
