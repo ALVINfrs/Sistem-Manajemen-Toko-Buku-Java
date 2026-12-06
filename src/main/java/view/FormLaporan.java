@@ -53,6 +53,7 @@ import model.LapPenjualan;
 import model.LapRetur;
 import model.LapStok;
 import model.LapSupplier;
+import model.RiwayatTtd;
 import net.sf.jasperreports.engine.JRException;
 import org.jfree.chart.ChartFactory;
 import org.jfree.chart.ChartPanel;
@@ -71,6 +72,7 @@ import util.ExcelExporter;
 import util.NeoBrutalTheme;
 import util.NeoChartStyle;
 import util.NeoShadowBorder;
+import util.RiwayatTtdStore;
 import util.Sesi;
 
 public class FormLaporan extends JPanel {
@@ -87,12 +89,15 @@ public class FormLaporan extends JPanel {
     private static final DateTimeFormatter FMT_PERIODE = DateTimeFormatter.ofPattern("dd MMM yyyy", LOCALE_ID);
     private static final DateTimeFormatter FMT_TGL = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
     private static final DateTimeFormatter FMT_TGL_PENDEK = DateTimeFormatter.ofPattern("dd/MM");
+    private static final DateTimeFormatter FMT_TTD =
+            DateTimeFormatter.ofPattern("dd MMMM yyyy HH:mm", LOCALE_ID);
     private static final NumberFormat FMT_RP = NumberFormat.getInstance(LOCALE_ID);
 
     private final BukuDAO bukuDAO = new BukuDAOImpl();
     private final PenjualanDAO penjualanDAO = new PenjualanDAOImpl();
     private final PembelianDAO pembelianDAO = new PembelianDAOImpl();
     private final ReturDAO returDAO = new ReturDAOImpl();
+    private final RiwayatTtdStore ttdStore = RiwayatTtdStore.defaultStore();
 
     private JComboBox<String> cmbJenis;
     private JComboBox<String> cmbFilterJenis;
@@ -159,7 +164,7 @@ public class FormLaporan extends JPanel {
         cmbJenis = NeoFormStyle.combo();
         cmbJenis.setName("jenis_laporan");
 
-        if (Sesi.isAdmin()) {
+        if (Sesi.bisaLihatSemuaLaporan()) {
             cmbJenis.addItem(JENIS_PENJUALAN);
             cmbJenis.addItem(JENIS_LABA_KOTOR);
             cmbJenis.addItem(JENIS_PENDAPATAN);
@@ -863,7 +868,7 @@ public class FormLaporan extends JPanel {
 
         switch (jenis) {
             case JENIS_PENJUALAN:
-                if (Sesi.isAdmin()) {
+                if (Sesi.bisaLihatSemuaLaporan()) {
                     return penjualanDAO.lapPenjualan(dari, sampai);
                 }
                 return penjualanDAO.lapPenjualanByUser(dari, sampai, Sesi.userLogin.getIdUser());
@@ -883,13 +888,30 @@ public class FormLaporan extends JPanel {
     }
 
     private Map<String, Object> buildParams() {
+        if (!Sesi.bisaLihatSemuaLaporan()) {
+            return buildParams(null);
+        }
+        String kunci = ttdStore.kunci(
+                jenisTerpilih(),
+                filterTerpilih(),
+                butuhTanggal() ? dpDari.getDate() : null,
+                butuhTanggal() ? dpSampai.getDate() : null);
+        return buildParams(ttdStore.cariTerbaru(kunci));
+    }
+
+    private Map<String, Object> buildParams(RiwayatTtd ttd) {
         Map<String, Object> params = new HashMap<>();
         params.put("APP_NAME", AppConfig.APP_NAME);
         params.put("KOTA", "Bekasi");
         params.put("TGL_CETAK", LocalDate.now().format(DateTimeFormatter.ofPattern("dd MMMM yyyy", LOCALE_ID)));
+        params.put("PIMPINAN", ttd != null ? ttd.getPimpinan() : "................................");
+        params.put("TGL_TTD", ttd != null && ttd.getWaktu() != null
+                ? ttd.getWaktu().format(FMT_TTD)
+                : "................................");
+
         String namaPetugas = (Sesi.userLogin != null && Sesi.userLogin.getNamaLengkap() != null)
                 ? Sesi.userLogin.getNamaLengkap() : "Kasir / Admin";
-        params.put("PETUGAS", namaPetugas);
+        params.put("PETUGAS", Sesi.isPimpinan() ? "Admin / Kasir" : namaPetugas);
 
         if (!butuhTanggal()) {
             params.put("PERIODE", "Semua Data Master");
