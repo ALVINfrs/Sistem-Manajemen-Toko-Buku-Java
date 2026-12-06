@@ -11,16 +11,22 @@ import dao.ReturDAO;
 import dao.ReturDAOImpl;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Frame;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -63,6 +69,7 @@ import org.jfree.data.category.DefaultCategoryDataset;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignE;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignF;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignH;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignM;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignR;
 import org.kordamp.ikonli.swing.FontIcon;
@@ -125,7 +132,30 @@ public class FormLaporan extends JPanel {
     private List<?> currentRawData = new ArrayList<>();
     private List<Object[]> allTableRows = new ArrayList<>();
 
+    // Status tanda tangan
+    private JPanel pnlStatusTtd;
+    private JLabel lblStatusTtd;
+    private JButton btnTtd;
+    private RiwayatTtd ttdTerbaru;
+    private double totalFinansialSaatIni;
+    private final Runnable onTtdChanged;
+    private boolean siapMuat;
+
+    // Riwayat TTD (khusus Pimpinan)
+    private JTable tblRiwayat;
+    private DefaultTableModel modelRiwayat;
+    private JTextField txtCariRiwayat;
+    private JLabel lblStatusRiwayat;
+    private final List<RiwayatTtd> riwayatTampil = new ArrayList<>();
+
     public FormLaporan() {
+        this(null, null, null, null, null);
+    }
+
+    public FormLaporan(String jenisAwal, String filterAwal,
+            LocalDate dariAwal, LocalDate sampaiAwal, Runnable onTtdChanged) {
+        this.onTtdChanged = onTtdChanged;
+
         setLayout(new BorderLayout(12, 12));
         setBackground(NeoBrutalTheme.BG);
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
@@ -143,7 +173,21 @@ public class FormLaporan extends JPanel {
         // 3. Bottom Action Bar
         add(buildBottomActionBar(), BorderLayout.SOUTH);
 
-        // Muat data awal otomatis
+        // Nilai awal (opsional) sebelum satu-satunya pemuatan data.
+        if (jenisAwal != null) {
+            cmbJenis.setSelectedItem(jenisAwal);
+        }
+        if (filterAwal != null) {
+            cmbFilterJenis.setSelectedItem(filterAwal);
+        }
+        if (dariAwal != null) {
+            dpDari.setDate(dariAwal);
+        }
+        if (sampaiAwal != null) {
+            dpSampai.setDate(sampaiAwal);
+        }
+
+        siapMuat = true;
         muatData();
     }
 
@@ -241,6 +285,28 @@ public class FormLaporan extends JPanel {
         card.add(pnlFilterJenis, gbc);
 
         wrap.add(card, BorderLayout.CENTER);
+
+        pnlStatusTtd = new JPanel(new BorderLayout(8, 0));
+        pnlStatusTtd.setOpaque(false);
+        pnlStatusTtd.setBorder(BorderFactory.createEmptyBorder(2, 4, 0, 4));
+        lblStatusTtd = new JLabel(" ");
+        lblStatusTtd.setFont(NeoBrutalTheme.body(java.awt.Font.BOLD, 12));
+        lblStatusTtd.setForeground(NeoBrutalTheme.INK);
+        btnTtd = styledButton("Periksa & Tandatangani",
+                FontIcon.of(MaterialDesignC.CHECK_DECAGRAM, 16, NeoBrutalTheme.INK),
+                NeoBrutalTheme.SUCCESS);
+        btnTtd.setName("btnTtd");
+        btnTtd.addActionListener(e -> {
+            if (ttdTerbaru != null) {
+                bukaPdf(ttdTerbaru);
+            } else {
+                doTandaTangan();
+            }
+        });
+        pnlStatusTtd.add(lblStatusTtd, BorderLayout.WEST);
+        pnlStatusTtd.add(btnTtd, BorderLayout.EAST);
+        wrap.add(pnlStatusTtd, BorderLayout.SOUTH);
+
         toggleTanggal();
         return wrap;
     }
@@ -340,8 +406,119 @@ public class FormLaporan extends JPanel {
                 FontIcon.of(MaterialDesignC.CHART_LINE, 16, NeoBrutalTheme.INK),
                 pnlChartContainer);
 
+        if (Sesi.isPimpinan()) {
+            tabCenter.addTab("Riwayat TTD",
+                    FontIcon.of(MaterialDesignH.HISTORY, 16, NeoBrutalTheme.INK),
+                    buildRiwayatTab());
+        }
+
         wrap.add(tabCenter, BorderLayout.CENTER);
         return wrap;
+    }
+
+    private JPanel buildRiwayatTab() {
+        JPanel panel = new JPanel(new BorderLayout(6, 6));
+        panel.setBackground(NeoBrutalTheme.SURFACE);
+        panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+
+        JPanel pnlCari = new JPanel(new BorderLayout(8, 0));
+        pnlCari.setOpaque(false);
+        pnlCari.add(NeoFormStyle.label("Cari Riwayat"), BorderLayout.WEST);
+        txtCariRiwayat = NeoFormStyle.field("cari_riwayat");
+        txtCariRiwayat.getDocument().addDocumentListener(new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { refreshRiwayat(); }
+            @Override public void removeUpdate(DocumentEvent e) { refreshRiwayat(); }
+            @Override public void changedUpdate(DocumentEvent e) { refreshRiwayat(); }
+        });
+        pnlCari.add(txtCariRiwayat, BorderLayout.CENTER);
+        panel.add(pnlCari, BorderLayout.NORTH);
+
+        modelRiwayat = new DefaultTableModel(new String[]{
+            "Jenis Laporan", "Periode", "Filter", "Jumlah Data",
+            "Total", "Pimpinan", "Waktu TTD"
+        }, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        tblRiwayat = new JTable(modelRiwayat);
+        tblRiwayat.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        NeoTableStyle.apply(tblRiwayat);
+        panel.add(NeoTableStyle.wrap(tblRiwayat), BorderLayout.CENTER);
+
+        JPanel pnlBawah = new JPanel(new BorderLayout(8, 0));
+        pnlBawah.setOpaque(false);
+        lblStatusRiwayat = new JLabel("Memuat riwayat...");
+        lblStatusRiwayat.setFont(NeoBrutalTheme.body(Font.PLAIN, 11));
+        lblStatusRiwayat.setForeground(NeoBrutalTheme.TEXT_MUTED);
+        pnlBawah.add(lblStatusRiwayat, BorderLayout.WEST);
+
+        JPanel pnlAksi = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        pnlAksi.setOpaque(false);
+        JButton btnSegarkanRiwayat = styledButton("Segarkan",
+                FontIcon.of(MaterialDesignR.REFRESH, 16, NeoBrutalTheme.INK),
+                NeoBrutalTheme.SECONDARY);
+        btnSegarkanRiwayat.addActionListener(e -> refreshRiwayat());
+        JButton btnBukaPdfRiwayat = styledButton("Buka PDF",
+                FontIcon.of(MaterialDesignF.FILE_PDF_BOX, 16, NeoBrutalTheme.INK),
+                NeoBrutalTheme.WARNING);
+        btnBukaPdfRiwayat.addActionListener(e -> {
+            int row = tblRiwayat.getSelectedRow();
+            if (row < 0 || row >= riwayatTampil.size()) {
+                JOptionPane.showMessageDialog(this, "Pilih satu arsip terlebih dahulu.",
+                        "Belum Dipilih", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            bukaPdf(riwayatTampil.get(row));
+        });
+        pnlAksi.add(btnSegarkanRiwayat);
+        pnlAksi.add(btnBukaPdfRiwayat);
+        pnlBawah.add(pnlAksi, BorderLayout.EAST);
+
+        panel.add(pnlBawah, BorderLayout.SOUTH);
+        return panel;
+    }
+
+    private void refreshRiwayat() {
+        if (modelRiwayat == null) {
+            return;
+        }
+        String cari = txtCariRiwayat == null
+                ? "" : txtCariRiwayat.getText().trim().toLowerCase(Locale.ROOT);
+        riwayatTampil.clear();
+        modelRiwayat.setRowCount(0);
+
+        for (RiwayatTtd data : ttdStore.bacaSemua()) {
+            String blob = ((data.getJenis() == null ? "" : data.getJenis()) + " "
+                    + (data.getPimpinan() == null ? "" : data.getPimpinan()) + " "
+                    + (data.getFilePdf() == null ? "" : data.getFilePdf()))
+                    .toLowerCase(Locale.ROOT);
+            if (!cari.isEmpty() && !blob.contains(cari)) {
+                continue;
+            }
+            riwayatTampil.add(data);
+            String periode = (data.getPeriodeDari() == null || data.getPeriodeSampai() == null)
+                    ? "Snapshot"
+                    : data.getPeriodeDari().format(FMT_PERIODE)
+                    + " s.d. " + data.getPeriodeSampai().format(FMT_PERIODE);
+            String waktu = data.getWaktu() == null ? "-" : data.getWaktu().format(FMT_TTD);
+            modelRiwayat.addRow(new Object[]{
+                data.getJenis(),
+                periode,
+                data.getFilter(),
+                data.getJumlahData(),
+                formatRp(data.getTotalFinansial()),
+                data.getPimpinan(),
+                waktu
+            });
+        }
+
+        if (lblStatusRiwayat != null) {
+            lblStatusRiwayat.setText(riwayatTampil.isEmpty()
+                    ? "Belum ada arsip tanda tangan."
+                    : riwayatTampil.size() + " arsip tanda tangan.");
+        }
     }
 
     private JPanel buildBottomActionBar() {
@@ -387,7 +564,7 @@ public class FormLaporan extends JPanel {
     private void muatData() {
         // Guard init-order: listener combo bisa fire saat konstruksi
         // (setSelectedItem fire walau nilai sama) sebelum tabel dibangun.
-        if (modelPreview == null || tblPreview == null) {
+        if (!siapMuat || modelPreview == null || tblPreview == null) {
             return;
         }
         try {
@@ -395,6 +572,8 @@ public class FormLaporan extends JPanel {
             setupTableColumnsAndData(currentRawData);
             updateKpiMetrics();
             updateChartVisual();
+            refreshStatusTtd();
+            refreshRiwayat();
         } catch (IllegalStateException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(),
                     "Validasi Filter", JOptionPane.WARNING_MESSAGE);
@@ -638,6 +817,7 @@ public class FormLaporan extends JPanel {
                 break;
         }
 
+        totalFinansialSaatIni = totalFinansial;
         lblKpiMargin.setText(marginText);
     }
 
@@ -777,6 +957,173 @@ public class FormLaporan extends JPanel {
         pnlChartContainer.add(pnlChart, BorderLayout.CENTER);
         pnlChartContainer.revalidate();
         pnlChartContainer.repaint();
+    }
+
+    // =========================================================================
+    // TANDA TANGAN
+    // =========================================================================
+
+    private void refreshStatusTtd() {
+        if (pnlStatusTtd == null || lblStatusTtd == null || btnTtd == null) {
+            return;
+        }
+        if (!Sesi.isAdmin() && !Sesi.isPimpinan()) {
+            btnTtd.setVisible(false);
+            pnlStatusTtd.setVisible(false);
+            return;
+        }
+        pnlStatusTtd.setVisible(true);
+        ttdTerbaru = null;
+        btnTtd.setVisible(Sesi.bisaTandaTangan());
+
+        if (JENIS_BUKU.equals(jenisTerpilih()) && "Semua".equals(filterTerpilih())) {
+            RiwayatTtd buku = ttdStore.cariTerbaru(
+                    RiwayatTtdStore.kunci(JENIS_BUKU, "Buku", null, null));
+            RiwayatTtd atk = ttdStore.cariTerbaru(
+                    RiwayatTtdStore.kunci(JENIS_BUKU, "ATK", null, null));
+            btnTtd.setVisible(false);
+            if (buku != null && atk != null) {
+                lblStatusTtd.setText("Sudah ditandatangani (Buku & ATK)");
+                lblStatusTtd.setForeground(NeoBrutalTheme.SUCCESS);
+            } else if (buku != null || atk != null) {
+                lblStatusTtd.setText("Sebagian ditandatangani — Buku: "
+                        + statusSingkat(buku) + ", ATK: " + statusSingkat(atk));
+                lblStatusTtd.setForeground(NeoBrutalTheme.WARNING);
+            } else {
+                lblStatusTtd.setText(
+                        "Pilih filter Buku atau ATK untuk menandatangani Data Master.");
+                lblStatusTtd.setForeground(NeoBrutalTheme.WARNING);
+            }
+            return;
+        }
+
+        String kunci = ttdStore.kunci(jenisTerpilih(), filterTerpilih(),
+                butuhTanggal() ? dpDari.getDate() : null,
+                butuhTanggal() ? dpSampai.getDate() : null);
+        ttdTerbaru = ttdStore.cariTerbaru(kunci);
+
+        if (ttdTerbaru != null) {
+            String waktu = ttdTerbaru.getWaktu() != null
+                    ? ttdTerbaru.getWaktu().format(FMT_TTD) : "-";
+            lblStatusTtd.setText("Sudah ditandatangani oleh " + ttdTerbaru.getPimpinan()
+                    + " pada " + waktu);
+            lblStatusTtd.setForeground(NeoBrutalTheme.SUCCESS);
+            btnTtd.setText("Buka PDF");
+            btnTtd.setEnabled(true);
+        } else {
+            lblStatusTtd.setText("Belum ditandatangani");
+            lblStatusTtd.setForeground(NeoBrutalTheme.WARNING);
+            btnTtd.setText("Periksa & Tandatangani");
+            btnTtd.setEnabled(bisaTandaTanganiSaatIni());
+        }
+    }
+
+    private String statusSingkat(RiwayatTtd ttd) {
+        return ttd == null ? "belum" : "sudah";
+    }
+
+    private boolean bisaTandaTanganiSaatIni() {
+        if (!Sesi.bisaTandaTangan()) {
+            return false;
+        }
+        if (currentRawData == null || currentRawData.isEmpty()) {
+            return false;
+        }
+        return !(JENIS_BUKU.equals(jenisTerpilih()) && "Semua".equals(filterTerpilih()));
+    }
+
+    private void doTandaTangan() {
+        if (!bisaTandaTanganiSaatIni()) {
+            return;
+        }
+        String nama = (Sesi.userLogin != null && Sesi.userLogin.getNamaLengkap() != null)
+                ? Sesi.userLogin.getNamaLengkap() : "Pimpinan";
+        String periode = butuhTanggal() ? periodeString() : "Snapshot";
+        Frame owner = JOptionPane.getFrameForComponent(this);
+
+        TandaTanganDialog dialog = new TandaTanganDialog(owner, jenisTerpilih(), periode,
+                filterTerpilih(), currentRawData.size(), totalFinansialSaatIni, nama);
+        dialog.setVisible(true);
+        if (!dialog.disetujui()) {
+            return;
+        }
+
+        RiwayatTtd data = new RiwayatTtd();
+        data.setKunci(ttdStore.kunci(jenisTerpilih(), filterTerpilih(),
+                butuhTanggal() ? dpDari.getDate() : null,
+                butuhTanggal() ? dpSampai.getDate() : null));
+        data.setJenis(jenisTerpilih());
+        data.setFilter(filterTerpilih());
+        data.setPeriodeDari(butuhTanggal() ? dpDari.getDate() : null);
+        data.setPeriodeSampai(butuhTanggal() ? dpSampai.getDate() : null);
+        data.setJumlahData(currentRawData.size());
+        data.setTotalFinansial(totalFinansialSaatIni);
+        data.setPimpinan(nama);
+        data.setWaktu(LocalDateTime.now());
+
+        Path pdf = ttdStore.pdfTarget(data);
+        try {
+            Files.createDirectories(pdf.getParent());
+            btnTtd.setEnabled(false);
+            ReportHelper.exportPdf(jrxmlPath(), currentRawData, buildParams(data), pdf.toFile());
+            ttdStore.simpanSidecar(data, pdf);
+
+            refreshStatusTtd();
+            refreshRiwayat();
+            if (onTtdChanged != null) {
+                onTtdChanged.run();
+            }
+
+            Object[] opsi = {"Buka PDF", "Tutup"};
+            int pilih = JOptionPane.showOptionDialog(this,
+                    "Laporan berhasil ditandatangani dan diarsipkan:\n"
+                    + pdf.toAbsolutePath(),
+                    "Tanda Tangan Berhasil", JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.INFORMATION_MESSAGE, null, opsi, opsi[0]);
+            if (pilih == 0) {
+                bukaPdf(data);
+            }
+        } catch (Exception ex) {
+            try {
+                Files.deleteIfExists(pdf);
+            } catch (IOException ignored) {
+                // PDF parsial tidak bisa dihapus; biarkan, UI tetap memberi error.
+            }
+            JOptionPane.showMessageDialog(this,
+                    "Gagal menandatangani laporan: " + ex.getMessage(),
+                    "Gagal Tanda Tangan", JOptionPane.ERROR_MESSAGE);
+            refreshStatusTtd();
+        } finally {
+            if (btnTtd != null) {
+                btnTtd.setEnabled(true);
+            }
+        }
+    }
+
+    private void bukaPdf(RiwayatTtd data) {
+        if (data == null || data.getFilePdf() == null || data.getFilePdf().isBlank()) {
+            return;
+        }
+        Path file = ttdStore.resolve(data.getFilePdf());
+        if (!Files.exists(file)) {
+            JOptionPane.showMessageDialog(this,
+                    "File PDF tidak ditemukan:\n" + file.toAbsolutePath(),
+                    "File Hilang", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        try {
+            if (Desktop.isDesktopSupported()) {
+                Desktop.getDesktop().open(file.toFile());
+            } else {
+                JOptionPane.showMessageDialog(this,
+                        "PDF tersimpan di:\n" + file.toAbsolutePath(),
+                        "Buka PDF", JOptionPane.INFORMATION_MESSAGE);
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this,
+                    "Gagal membuka PDF:\n" + file.toAbsolutePath(),
+                    "Gagal Buka PDF", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     // =========================================================================
