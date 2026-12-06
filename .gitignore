@@ -18,6 +18,9 @@ nb-configuration.xml
 # Dokumen laporan dan screenshot (generated)
 laporan/
 
+# Arsip PDF laporan bertanda tangan (generated)
+arsip/
+
 # OS / IDE
 .DS_Store
 Thumbs.db
