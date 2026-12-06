@@ -61,7 +61,8 @@ public class PendingTtdHelper {
         }
 
         List<LapSupplier> supplier = pembelianDAO.lapSupplier(awal, sampai);
-        if (!supplier.isEmpty()) {
+        int fakturSupplier = supplier.stream().mapToInt(LapSupplier::getTotalFaktur).sum();
+        if (fakturSupplier > 0) {
             double total = supplier.stream().mapToDouble(LapSupplier::getTotalBiaya).sum();
             kandidat.add(pending("Pengadaan Supplier", SEMUA, awal, sampai, supplier.size(), total));
         }
