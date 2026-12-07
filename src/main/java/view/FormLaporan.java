@@ -20,6 +20,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -1048,6 +1049,7 @@ public class FormLaporan extends JPanel {
         if (!dialog.disetujui()) {
             return;
         }
+        byte[] ttdPng = dialog.getTtdPng();
 
         RiwayatTtd data = new RiwayatTtd();
         data.setKunci(ttdStore.kunci(jenisTerpilih(), filterTerpilih(),
@@ -1063,10 +1065,19 @@ public class FormLaporan extends JPanel {
         data.setWaktu(LocalDateTime.now());
 
         Path pdf = ttdStore.pdfTarget(data);
+        Path png = null;
         try {
+            Map<String, Object> params = buildParams(data);
+            if (ttdPng != null) {
+                params.put("TTD_IMAGE", new ByteArrayInputStream(ttdPng));
+            }
             Files.createDirectories(pdf.getParent());
             btnTtd.setEnabled(false);
-            ReportHelper.exportPdf(jrxmlPath(), currentRawData, buildParams(data), pdf.toFile());
+            ReportHelper.exportPdf(jrxmlPath(), currentRawData, params, pdf.toFile());
+            if (ttdPng != null) {
+                png = ttdStore.simpanPng(pdf, ttdPng);
+                data.setFileTtdPng(ttdStore.pathRelatif(png));
+            }
             ttdStore.simpanSidecar(data, pdf);
 
             refreshStatusTtd();
@@ -1089,6 +1100,13 @@ public class FormLaporan extends JPanel {
                 Files.deleteIfExists(pdf);
             } catch (IOException ignored) {
                 // PDF parsial tidak bisa dihapus; biarkan, UI tetap memberi error.
+            }
+            if (png != null) {
+                try {
+                    Files.deleteIfExists(png);
+                } catch (IOException ignored) {
+                    // PNG parsial tidak bisa dihapus; arsip tidak ditulis.
+                }
             }
             JOptionPane.showMessageDialog(this,
                     "Gagal menandatangani laporan: " + ex.getMessage(),
@@ -1256,6 +1274,8 @@ public class FormLaporan extends JPanel {
         params.put("TGL_TTD", ttd != null && ttd.getWaktu() != null
                 ? ttd.getWaktu().format(FMT_TTD)
                 : "................................");
+        byte[] ttdPng = ttd == null ? null : ttdStore.bacaPng(ttd);
+        params.put("TTD_IMAGE", ttdPng == null ? null : new ByteArrayInputStream(ttdPng));
 
         String namaPetugas = (Sesi.userLogin != null && Sesi.userLogin.getNamaLengkap() != null)
                 ? Sesi.userLogin.getNamaLengkap() : "Kasir / Admin";
