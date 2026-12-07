@@ -25,6 +25,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -448,6 +449,10 @@ public class FormLaporan extends JPanel {
                 + " s.d. " + data.getPeriodeSampai().format(FMT_PERIODE);
     }
 
+    private String periodeDari(RiwayatTtd data) {
+        return periodeLabel(data);
+    }
+
     private void terapkanPengajuan(RiwayatTtd data) {
         if (data == null) {
             return;
@@ -566,7 +571,6 @@ public class FormLaporan extends JPanel {
                     } else {
                         doAjukanTtd();
                     }
-                    // doSetujuiPengajuan diimplementasikan pada Task 6.
                 });
                 pnlAksi.add(btnUtama);
             }
@@ -1349,10 +1353,100 @@ public class FormLaporan extends JPanel {
     }
 
     private void doSetujuiPengajuan(RiwayatTtd dipilih) {
-        // Implementasi lengkap pada Task 6; panel sudah memuat data terbaru
-        // lewat terapkanPengajuan(dipilih) sebelum memanggil metode ini.
         if (!Sesi.isPimpinan() || dipilih == null) {
             return;
+        }
+        RiwayatTtd data = ttdStore.cariMenunggu(dipilih.getKunci());
+        if (data == null) {
+            refreshDaftarTtd();
+            refreshStatusTtd();
+            JOptionPane.showMessageDialog(this,
+                    "Pengajuan ini sudah tidak menunggu persetujuan.",
+                    "Pengajuan Berubah", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (currentRawData == null || currentRawData.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "Tidak ada data terbaru untuk periode ini.",
+                    "Data Kosong", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (ttdStore.bacaPngAdmin(data) == null) {
+            int lanjut = JOptionPane.showConfirmDialog(this,
+                    "Tanda tangan Admin tidak ditemukan. Tetap setujui tanpa gambar Admin?",
+                    "TTD Admin Hilang", JOptionPane.YES_NO_OPTION,
+                    JOptionPane.WARNING_MESSAGE);
+            if (lanjut != JOptionPane.YES_OPTION) {
+                return;
+            }
+        }
+
+        String nama = namaUser("Pimpinan");
+        Frame owner = JOptionPane.getFrameForComponent(this);
+        TandaTanganDialog dialog = new TandaTanganDialog(owner, data.getJenis(),
+                periodeDari(data), data.getFilter(), currentRawData.size(),
+                totalFinansialSaatIni, nama, "Pimpinan");
+        dialog.setVisible(true);
+        if (!dialog.disetujui()) {
+            return;
+        }
+        byte[] ttdPng = dialog.getTtdPng();
+
+        Path target = ttdStore.resolve(data.getFilePdf());
+        Path temp = target.resolveSibling(target.getFileName() + ".tmp");
+        Path png = null;
+        try {
+            data.setStatus(RiwayatTtd.STATUS_DISETUJUI);
+            data.setPimpinan(nama);
+            data.setWaktu(LocalDateTime.now());
+            data.setJumlahData(currentRawData.size());
+            data.setTotalFinansial(totalFinansialSaatIni);
+
+            Map<String, Object> params = buildParams(data);
+            if (ttdPng != null) {
+                params.put("TTD_IMAGE", new ByteArrayInputStream(ttdPng));
+            }
+            ReportHelper.exportPdf(jrxmlPath(), currentRawData, params, temp.toFile());
+            if (ttdPng != null) {
+                png = ttdStore.simpanPng(target, ttdPng);
+                data.setFileTtdPng(ttdStore.pathRelatif(png));
+            }
+            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            ttdStore.simpanSidecar(data, target);
+
+            refreshStatusTtd();
+            refreshDaftarTtd();
+            if (onTtdChanged != null) {
+                onTtdChanged.run();
+            }
+
+            Object[] opsi = {"Buka PDF", "Tutup"};
+            int pilih = JOptionPane.showOptionDialog(this,
+                    "Laporan berhasil disetujui dan ditandatangani:\n"
+                    + target.toAbsolutePath(),
+                    "Persetujuan Berhasil", JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.INFORMATION_MESSAGE, null, opsi, opsi[0]);
+            if (pilih == 0) {
+                bukaPdf(data);
+            }
+        } catch (Exception ex) {
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException ignored) {
+                // File sementara tidak bisa dihapus; pengajuan tetap menunggu.
+            }
+            if (png != null) {
+                try {
+                    Files.deleteIfExists(png);
+                } catch (IOException ignored) {
+                    // PNG parsial tidak bisa dihapus; sidecar tidak ditulis ulang.
+                }
+            }
+            JOptionPane.showMessageDialog(this,
+                    "Gagal menyetujui laporan: " + ex.getMessage(),
+                    "Gagal Persetujuan TTD", JOptionPane.ERROR_MESSAGE);
+            refreshStatusTtd();
+            refreshDaftarTtd();
         }
     }
 
