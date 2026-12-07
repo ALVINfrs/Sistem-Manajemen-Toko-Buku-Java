@@ -9,6 +9,10 @@
   <parameter name="PIMPINAN" class="java.lang.String"/>
   <parameter name="TGL_TTD" class="java.lang.String"/>
   <parameter name="TTD_IMAGE" class="java.io.InputStream"/>
+  <parameter name="ADMIN" class="java.lang.String"/>
+  <parameter name="TGL_ADMIN" class="java.lang.String"/>
+  <parameter name="TTD_ADMIN_IMAGE" class="java.io.InputStream"/>
+  <parameter name="STATUS_PIMPINAN" class="java.lang.String"/>
   <field name="noFaktur" class="java.lang.String"/>
   <field name="tanggal" class="java.time.LocalDateTime"/>
   <field name="supplier" class="java.lang.String"/>
@@ -51,13 +55,28 @@
     <line><reportElement x="0" y="30" width="515" height="1"/><graphicElement><pen lineWidth="1.5" lineStyle="Solid"/></graphicElement></line>
 
     <!-- Kolom Tanda Tangan -->
-    <staticText><reportElement x="30" y="45" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><text><![CDATA[Dibuat Oleh,]]></text></staticText>
-    <staticText><reportElement x="30" y="59" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><text><![CDATA[Kasir / Petugas Admin]]></text></staticText>
-    <textField><reportElement x="30" y="112" width="160" height="16"/><textElement textAlignment="Center"><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA["( " + $P{PETUGAS} + " )"]]></textFieldExpression></textField>
+    <textField><reportElement x="30" y="45" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><textFieldExpression><![CDATA[($P{ADMIN} == null || $P{ADMIN}.isEmpty()) ? "Dibuat Oleh," : $P{KOTA} + ", " + $P{TGL_ADMIN}]]></textFieldExpression></textField>
+    <textField><reportElement x="30" y="59" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><textFieldExpression><![CDATA[($P{ADMIN} == null || $P{ADMIN}.isEmpty()) ? "Kasir / Petugas Admin" : "Diajukan oleh,"]]></textFieldExpression></textField>
+    <textField><reportElement x="30" y="73" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><textFieldExpression><![CDATA[($P{ADMIN} == null || $P{ADMIN}.isEmpty()) ? "" : "Admin"]]></textFieldExpression></textField>
+    <image scaleImage="FillFrame" onErrorType="Blank"><reportElement x="40" y="87" width="140" height="24"/><imageExpression><![CDATA[$P{TTD_ADMIN_IMAGE}]]></imageExpression></image>
+    <textField><reportElement x="30" y="112" width="160" height="16"/><textElement textAlignment="Center"><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA["( " + (($P{ADMIN} == null || $P{ADMIN}.isEmpty()) ? $P{PETUGAS} : $P{ADMIN}) + " )"]]></textFieldExpression></textField>
 
-    <textField><reportElement x="325" y="45" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><textFieldExpression><![CDATA[$P{KOTA} + ", " + $P{TGL_TTD}]]></textFieldExpression></textField>
+    <textField>
+      <reportElement x="325" y="45" width="160" height="14">
+        <printWhenExpression><![CDATA[$P{TGL_TTD} != null && !$P{TGL_TTD}.isEmpty()]]></printWhenExpression>
+      </reportElement>
+      <textElement textAlignment="Center"><font size="9"/></textElement>
+      <textFieldExpression><![CDATA[$P{KOTA} + ", " + $P{TGL_TTD}]]></textFieldExpression>
+    </textField>
+    <textField>
+      <reportElement x="325" y="45" width="160" height="14" forecolor="#B91C1C">
+        <printWhenExpression><![CDATA[$P{STATUS_PIMPINAN} != null && !$P{STATUS_PIMPINAN}.isEmpty() && ($P{TGL_TTD} == null || $P{TGL_TTD}.isEmpty())]]></printWhenExpression>
+      </reportElement>
+      <textElement textAlignment="Center"><font size="7" isBold="true"/></textElement>
+      <textFieldExpression><![CDATA[$P{STATUS_PIMPINAN}]]></textFieldExpression>
+    </textField>
     <image scaleImage="FillFrame" onErrorType="Blank"><reportElement x="335" y="87" width="140" height="24"/><imageExpression><![CDATA[$P{TTD_IMAGE}]]></imageExpression></image>
-    <staticText><reportElement x="325" y="59" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><text><![CDATA[Menyetujui,]]></text></staticText>
+    <staticText><reportElement x="325" y="59" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><text><![CDATA[Disetujui oleh,]]></text></staticText>
     <staticText><reportElement x="325" y="73" width="160" height="14"/><textElement textAlignment="Center"><font size="9"/></textElement><text><![CDATA[Pimpinan]]></text></staticText>
     <textField><reportElement x="325" y="112" width="160" height="16"/><textElement textAlignment="Center"><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA["( " + $P{PIMPINAN} + " )"]]></textFieldExpression></textField>
   </band></summary>

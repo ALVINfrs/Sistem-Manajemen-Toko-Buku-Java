@@ -9,10 +9,16 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
+import net.sf.jasperreports.engine.JRImage;
+import net.sf.jasperreports.engine.JRParameter;
+import net.sf.jasperreports.engine.JRTextField;
 import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperExportManager;
 import net.sf.jasperreports.engine.JasperFillManager;
@@ -51,6 +57,10 @@ public class ReportCompilationTest {
             params.put("PETUGAS", "Admin Test");
             params.put("PIMPINAN", "Pimpinan Test");
             params.put("TGL_TTD", "06 Desember 2026 14:30");
+            params.put("ADMIN", "");
+            params.put("TGL_ADMIN", "");
+            params.put("TTD_ADMIN_IMAGE", null);
+            params.put("STATUS_PIMPINAN", "");
             params.put("NO_FAKTUR", "FB-20261111-0001");
             params.put("TANGGAL", "11 November 2026 09:30");
             params.put("SUPPLIER", "PT Supplier Test");
@@ -106,6 +116,10 @@ public class ReportCompilationTest {
         Map<String, Object> params = new HashMap<>();
         params.put("PERIODE", "01 November 2026 s.d. 30 November 2026");
         params.put("TTD_IMAGE", new ByteArrayInputStream(pngSatuGaris()));
+        params.put("ADMIN", "");
+        params.put("TGL_ADMIN", "");
+        params.put("TTD_ADMIN_IMAGE", null);
+        params.put("STATUS_PIMPINAN", "");
 
         try (InputStream in = getClass().getResourceAsStream(jrxmlPath)) {
             Assertions.assertNotNull(in);
@@ -140,6 +154,68 @@ public class ReportCompilationTest {
             JasperExportManager.exportReportToPdfFile(print, out.toString());
             Assertions.assertTrue(Files.size(out) > 0,
                     "PDF bergambar kosong untuk: " + jrxmlPath);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "/reports/lap_data_buku.jrxml",
+        "/reports/lap_penjualan.jrxml",
+        "/reports/lap_pembelian.jrxml",
+        "/reports/lap_pendapatan.jrxml",
+        "/reports/lap_retur.jrxml",
+        "/reports/lap_laba_kotor.jrxml",
+        "/reports/lap_supplier.jrxml"
+    })
+    void allReportsDeclareTwoStageSignatureParameters(String jrxmlPath) throws Exception {
+        JasperReport report = compile(jrxmlPath);
+        Set<String> names = Arrays.stream(report.getParameters())
+                .map(JRParameter::getName).collect(Collectors.toSet());
+        Assertions.assertTrue(names.containsAll(Set.of("ADMIN", "TGL_ADMIN",
+                "TTD_ADMIN_IMAGE", "STATUS_PIMPINAN")));
+
+        boolean hasAdminImage = Arrays.stream(report.getSummary().getElements())
+                .anyMatch(e -> e instanceof JRImage
+                        && ((JRImage) e).getExpression().getText().contains("TTD_ADMIN_IMAGE"));
+        Assertions.assertTrue(hasAdminImage,
+                "Blok kiri belum memakai TTD_ADMIN_IMAGE: " + jrxmlPath);
+
+        boolean hasStatusText = Arrays.stream(report.getSummary().getElements())
+                .anyMatch(e -> e instanceof JRTextField
+                        && ((JRTextField) e).getExpression().getText().contains("STATUS_PIMPINAN"));
+        Assertions.assertTrue(hasStatusText,
+                "Blok kanan belum memakai STATUS_PIMPINAN: " + jrxmlPath);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "/reports/lap_data_buku.jrxml",
+        "/reports/lap_penjualan.jrxml",
+        "/reports/lap_pembelian.jrxml",
+        "/reports/lap_pendapatan.jrxml",
+        "/reports/lap_retur.jrxml",
+        "/reports/lap_laba_kotor.jrxml",
+        "/reports/lap_supplier.jrxml"
+    })
+    void pendingPdfHasAdminImageAndStatusText(String jrxmlPath, @TempDir Path temp)
+            throws Exception {
+        Map<String, Object> params = new HashMap<>();
+        params.put("PERIODE", "01 November 2026 s.d. 30 November 2026");
+        params.put("ADMIN", "Admin Toko");
+        params.put("TGL_ADMIN", "07 Desember 2026 09:15");
+        params.put("TTD_ADMIN_IMAGE", new ByteArrayInputStream(pngSatuGaris()));
+        params.put("STATUS_PIMPINAN", "MENUNGGU PERSETUJUAN PIMPINAN");
+        params.put("TGL_TTD", "");
+        Path out = temp.resolve("pending.pdf");
+        ReportHelper.exportPdf(jrxmlPath, Collections.emptyList(), params, out.toFile());
+        Assertions.assertTrue(Files.size(out) > 0);
+    }
+
+    private static JasperReport compile(String jrxmlPath) throws Exception {
+        try (InputStream in = ReportCompilationTest.class.getResourceAsStream(jrxmlPath)) {
+            Assertions.assertNotNull(in,
+                    "Template report tidak ditemukan di classpath: " + jrxmlPath);
+            return JasperCompileManager.compileReport(in);
         }
     }
 

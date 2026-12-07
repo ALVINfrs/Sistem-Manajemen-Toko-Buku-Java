@@ -62,6 +62,18 @@ public class ReportHelper {
         if (!p.containsKey("TTD_IMAGE")) {
             p.put("TTD_IMAGE", null);
         }
+        if (!p.containsKey("ADMIN")) {
+            p.put("ADMIN", "");
+        }
+        if (!p.containsKey("TGL_ADMIN")) {
+            p.put("TGL_ADMIN", "");
+        }
+        if (!p.containsKey("TTD_ADMIN_IMAGE")) {
+            p.put("TTD_ADMIN_IMAGE", null);
+        }
+        if (!p.containsKey("STATUS_PIMPINAN")) {
+            p.put("STATUS_PIMPINAN", "");
+        }
         JasperReport jr = JasperCompileManager.compileReport(ReportHelper.class.getResourceAsStream(jrxmlPath));
         return JasperFillManager.fillReport(jr, p, new JRBeanCollectionDataSource(data));
     }
