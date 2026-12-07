@@ -59,6 +59,9 @@ public class ReportHelper {
         if (!p.containsKey("TGL_TTD")) {
             p.put("TGL_TTD", "................................");
         }
+        if (!p.containsKey("TTD_IMAGE")) {
+            p.put("TTD_IMAGE", null);
+        }
         JasperReport jr = JasperCompileManager.compileReport(ReportHelper.class.getResourceAsStream(jrxmlPath));
         return JasperFillManager.fillReport(jr, p, new JRBeanCollectionDataSource(data));
     }

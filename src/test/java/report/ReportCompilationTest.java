@@ -1,11 +1,18 @@
 package report;
 
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import javax.imageio.ImageIO;
 import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperExportManager;
 import net.sf.jasperreports.engine.JasperFillManager;
@@ -83,5 +90,68 @@ public class ReportCompilationTest {
         ReportHelper.exportPdf(jrxmlPath, Collections.emptyList(), params, out.toFile());
 
         Assertions.assertTrue(Files.size(out) > 0, "PDF default kosong untuk: " + jrxmlPath);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "/reports/lap_data_buku.jrxml",
+        "/reports/lap_penjualan.jrxml",
+        "/reports/lap_pembelian.jrxml",
+        "/reports/lap_pendapatan.jrxml",
+        "/reports/lap_retur.jrxml",
+        "/reports/lap_laba_kotor.jrxml",
+        "/reports/lap_supplier.jrxml"
+    })
+    void fillsWithDrawnSignatureImage(String jrxmlPath, @TempDir Path temp) throws Exception {
+        Map<String, Object> params = new HashMap<>();
+        params.put("PERIODE", "01 November 2026 s.d. 30 November 2026");
+        params.put("TTD_IMAGE", new ByteArrayInputStream(pngSatuGaris()));
+
+        try (InputStream in = getClass().getResourceAsStream(jrxmlPath)) {
+            Assertions.assertNotNull(in);
+            JasperReport report = JasperCompileManager.compileReport(in);
+            boolean punyaParam = false;
+            for (var parameter : report.getParameters()) {
+                if ("TTD_IMAGE".equals(parameter.getName())) {
+                    punyaParam = true;
+                }
+            }
+            Assertions.assertTrue(punyaParam,
+                    "Template belum mendeklarasikan parameter TTD_IMAGE: " + jrxmlPath);
+
+            boolean punyaGambar = false;
+            for (var element : report.getSummary().getElements()) {
+                if (element instanceof net.sf.jasperreports.engine.JRImage) {
+                    var expression = ((net.sf.jasperreports.engine.JRImage) element)
+                            .getExpression();
+                    if (expression != null && expression.getText().contains("TTD_IMAGE")) {
+                        punyaGambar = true;
+                    }
+                }
+            }
+            Assertions.assertTrue(punyaGambar,
+                    "Blok tanda tangan belum memakai gambar TTD_IMAGE: " + jrxmlPath);
+
+            JasperPrint print = JasperFillManager.fillReport(report, params,
+                    new JRBeanCollectionDataSource(Collections.emptyList()));
+            Assertions.assertNotNull(print);
+
+            Path out = temp.resolve("ttd.pdf");
+            JasperExportManager.exportReportToPdfFile(print, out.toString());
+            Assertions.assertTrue(Files.size(out) > 0,
+                    "PDF bergambar kosong untuk: " + jrxmlPath);
+        }
+    }
+
+    private static byte[] pngSatuGaris() throws Exception {
+        BufferedImage img = new BufferedImage(120, 40, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setColor(Color.BLACK);
+        g.setStroke(new BasicStroke(3));
+        g.drawLine(5, 30, 115, 10);
+        g.dispose();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(img, "png", out);
+        return out.toByteArray();
     }
 }
