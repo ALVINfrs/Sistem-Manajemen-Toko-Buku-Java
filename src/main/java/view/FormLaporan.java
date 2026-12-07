@@ -298,10 +298,15 @@ public class FormLaporan extends JPanel {
                 NeoBrutalTheme.SUCCESS);
         btnTtd.setName("btnTtd");
         btnTtd.addActionListener(e -> {
-            if (ttdTerbaru != null) {
+            if (Sesi.isAdmin()) {
+                if (ttdTerbaru == null
+                        || RiwayatTtd.STATUS_MENUNGGU.equals(ttdTerbaru.getStatusEfektif())) {
+                    doAjukanTtd();
+                } else {
+                    bukaPdf(ttdTerbaru);
+                }
+            } else if (ttdTerbaru != null) {
                 bukaPdf(ttdTerbaru);
-            } else {
-                doTandaTangan();
             }
         });
         pnlStatusTtd.add(lblStatusTtd, BorderLayout.WEST);
@@ -582,7 +587,7 @@ public class FormLaporan extends JPanel {
             updateKpiMetrics();
             updateChartVisual();
             refreshStatusTtd();
-            refreshRiwayat();
+            refreshDaftarTtd();
         } catch (IllegalStateException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(),
                     "Validasi Filter", JOptionPane.WARNING_MESSAGE);
@@ -972,6 +977,12 @@ public class FormLaporan extends JPanel {
     // TANDA TANGAN
     // =========================================================================
 
+    private String kunciSaatIni() {
+        return ttdStore.kunci(jenisTerpilih(), filterTerpilih(),
+                butuhTanggal() ? dpDari.getDate() : null,
+                butuhTanggal() ? dpSampai.getDate() : null);
+    }
+
     private void refreshStatusTtd() {
         if (pnlStatusTtd == null || lblStatusTtd == null || btnTtd == null) {
             return;
@@ -983,75 +994,145 @@ public class FormLaporan extends JPanel {
         }
         pnlStatusTtd.setVisible(true);
         ttdTerbaru = null;
-        btnTtd.setVisible(Sesi.bisaTandaTangan());
 
         if (JENIS_BUKU.equals(jenisTerpilih()) && "Semua".equals(filterTerpilih())) {
-            RiwayatTtd buku = ttdStore.cariTerbaru(
+            RiwayatTtd buku = ttdStore.cariAktif(
                     RiwayatTtdStore.kunci(JENIS_BUKU, "Buku", null, null));
-            RiwayatTtd atk = ttdStore.cariTerbaru(
+            RiwayatTtd atk = ttdStore.cariAktif(
                     RiwayatTtdStore.kunci(JENIS_BUKU, "ATK", null, null));
             btnTtd.setVisible(false);
-            if (buku != null && atk != null) {
-                lblStatusTtd.setText("Sudah ditandatangani (Buku & ATK)");
+            boolean bukuDisetujui = buku != null
+                    && RiwayatTtd.STATUS_DISETUJUI.equals(buku.getStatusEfektif());
+            boolean atkDisetujui = atk != null
+                    && RiwayatTtd.STATUS_DISETUJUI.equals(atk.getStatusEfektif());
+            boolean adaMenunggu = (buku != null
+                    && RiwayatTtd.STATUS_MENUNGGU.equals(buku.getStatusEfektif()))
+                    || (atk != null
+                    && RiwayatTtd.STATUS_MENUNGGU.equals(atk.getStatusEfektif()));
+            if (bukuDisetujui && atkDisetujui) {
+                lblStatusTtd.setText(Sesi.isPimpinan()
+                        ? "Sudah disetujui (Buku & ATK)"
+                        : "Sudah disetujui Pimpinan (Buku & ATK)");
                 lblStatusTtd.setForeground(NeoBrutalTheme.SUCCESS);
-            } else if (buku != null || atk != null) {
-                lblStatusTtd.setText("Sebagian ditandatangani — Buku: "
-                        + statusSingkat(buku) + ", ATK: " + statusSingkat(atk));
+            } else if (adaMenunggu) {
+                lblStatusTtd.setText(Sesi.isPimpinan()
+                        ? "Pengajuan menunggu — Buku: " + statusSingkat(buku)
+                                + ", ATK: " + statusSingkat(atk)
+                        : "Menunggu persetujuan Pimpinan — Buku: " + statusSingkat(buku)
+                                + ", ATK: " + statusSingkat(atk));
                 lblStatusTtd.setForeground(NeoBrutalTheme.WARNING);
             } else {
-                lblStatusTtd.setText(
-                        "Pilih filter Buku atau ATK untuk menandatangani Data Master.");
+                lblStatusTtd.setText(Sesi.isPimpinan()
+                        ? "Belum ada pengajuan Admin untuk Data Master."
+                        : "Pilih filter Buku atau ATK untuk mengajukan Data Master.");
                 lblStatusTtd.setForeground(NeoBrutalTheme.WARNING);
             }
             return;
         }
 
-        String kunci = ttdStore.kunci(jenisTerpilih(), filterTerpilih(),
-                butuhTanggal() ? dpDari.getDate() : null,
-                butuhTanggal() ? dpSampai.getDate() : null);
-        ttdTerbaru = ttdStore.cariTerbaru(kunci);
+        String kunci = kunciSaatIni();
+        ttdTerbaru = ttdStore.cariAktif(kunci);
 
-        if (ttdTerbaru != null) {
+        if (Sesi.isAdmin()) {
+            btnTtd.setVisible(true);
+            if (ttdTerbaru == null) {
+                lblStatusTtd.setText("Belum diajukan ke Pimpinan");
+                lblStatusTtd.setForeground(NeoBrutalTheme.WARNING);
+                btnTtd.setText("Ajukan TTD");
+                btnTtd.setEnabled(bisaAjukanSaatIni());
+            } else if (RiwayatTtd.STATUS_MENUNGGU.equals(ttdTerbaru.getStatusEfektif())) {
+                String waktuAdmin = ttdTerbaru.getWaktuAdmin() != null
+                        ? ttdTerbaru.getWaktuAdmin().format(FMT_TTD) : "-";
+                lblStatusTtd.setText("Menunggu persetujuan Pimpinan — diajukan "
+                        + waktuAdmin);
+                lblStatusTtd.setForeground(NeoBrutalTheme.WARNING);
+                btnTtd.setText("Ajukan Ulang");
+                btnTtd.setEnabled(bisaAjukanSaatIni());
+            } else {
+                String waktu = ttdTerbaru.getWaktu() != null
+                        ? ttdTerbaru.getWaktu().format(FMT_TTD) : "-";
+                lblStatusTtd.setText("Sudah disetujui Pimpinan " + ttdTerbaru.getPimpinan()
+                        + " pada " + waktu);
+                lblStatusTtd.setForeground(NeoBrutalTheme.SUCCESS);
+                btnTtd.setText("Buka PDF");
+                btnTtd.setEnabled(true);
+            }
+            return;
+        }
+
+        // Pimpinan: tidak ada TTD langsung; hanya lihat pengajuan Admin.
+        RiwayatTtd menunggu = ttdStore.cariMenunggu(kunci);
+        if (menunggu != null) {
+            ttdTerbaru = menunggu;
+            lblStatusTtd.setText("Pengajuan Admin " + menunggu.getAdmin()
+                    + " menunggu persetujuan");
+            lblStatusTtd.setForeground(NeoBrutalTheme.WARNING);
+            btnTtd.setVisible(true);
+            btnTtd.setText("Buka PDF");
+            btnTtd.setEnabled(true);
+        } else if (ttdTerbaru != null
+                && RiwayatTtd.STATUS_DISETUJUI.equals(ttdTerbaru.getStatusEfektif())) {
             String waktu = ttdTerbaru.getWaktu() != null
                     ? ttdTerbaru.getWaktu().format(FMT_TTD) : "-";
-            lblStatusTtd.setText("Sudah ditandatangani oleh " + ttdTerbaru.getPimpinan()
-                    + " pada " + waktu);
+            lblStatusTtd.setText("Sudah disetujui pada " + waktu);
             lblStatusTtd.setForeground(NeoBrutalTheme.SUCCESS);
+            btnTtd.setVisible(true);
             btnTtd.setText("Buka PDF");
             btnTtd.setEnabled(true);
         } else {
-            lblStatusTtd.setText("Belum ditandatangani");
+            lblStatusTtd.setText("Belum ada pengajuan Admin untuk laporan ini");
             lblStatusTtd.setForeground(NeoBrutalTheme.WARNING);
-            btnTtd.setText("Periksa & Tandatangani");
-            btnTtd.setEnabled(bisaTandaTanganiSaatIni());
+            btnTtd.setVisible(false);
         }
     }
 
     private String statusSingkat(RiwayatTtd ttd) {
-        return ttd == null ? "belum" : "sudah";
+        if (ttd == null) {
+            return "belum diajukan";
+        }
+        if (RiwayatTtd.STATUS_MENUNGGU.equals(ttd.getStatusEfektif())) {
+            return "menunggu";
+        }
+        return "disetujui";
     }
 
-    private boolean bisaTandaTanganiSaatIni() {
-        if (!Sesi.bisaTandaTangan()) {
+    private boolean bisaAjukanSaatIni() {
+        if (!Sesi.isAdmin()) {
             return false;
         }
         if (currentRawData == null || currentRawData.isEmpty()) {
             return false;
         }
-        return !(JENIS_BUKU.equals(jenisTerpilih()) && "Semua".equals(filterTerpilih()));
+        if (JENIS_BUKU.equals(jenisTerpilih()) && "Semua".equals(filterTerpilih())) {
+            return false;
+        }
+        return !ttdStore.sudahDisetujui(kunciSaatIni());
     }
 
-    private void doTandaTangan() {
-        if (!bisaTandaTanganiSaatIni()) {
+    private String namaUser(String fallback) {
+        return Sesi.userLogin != null && Sesi.userLogin.getNamaLengkap() != null
+                && !Sesi.userLogin.getNamaLengkap().isBlank()
+                ? Sesi.userLogin.getNamaLengkap() : fallback;
+    }
+
+    private static ByteArrayInputStream pngStream(byte[] bytes) {
+        return bytes == null ? null : new ByteArrayInputStream(bytes);
+    }
+
+    private void refreshDaftarTtd() {
+        refreshRiwayat();
+    }
+
+    private void doAjukanTtd() {
+        if (!bisaAjukanSaatIni()) {
             return;
         }
-        String nama = (Sesi.userLogin != null && Sesi.userLogin.getNamaLengkap() != null)
-                ? Sesi.userLogin.getNamaLengkap() : "Pimpinan";
+        String nama = namaUser("Admin");
         String periode = butuhTanggal() ? periodeString() : "Snapshot";
         Frame owner = JOptionPane.getFrameForComponent(this);
 
         TandaTanganDialog dialog = new TandaTanganDialog(owner, jenisTerpilih(), periode,
-                filterTerpilih(), currentRawData.size(), totalFinansialSaatIni, nama);
+                filterTerpilih(), currentRawData.size(), totalFinansialSaatIni, nama, "Admin");
         dialog.setVisible(true);
         if (!dialog.disetujui()) {
             return;
@@ -1059,45 +1140,51 @@ public class FormLaporan extends JPanel {
         byte[] ttdPng = dialog.getTtdPng();
 
         RiwayatTtd data = new RiwayatTtd();
-        data.setKunci(ttdStore.kunci(jenisTerpilih(), filterTerpilih(),
-                butuhTanggal() ? dpDari.getDate() : null,
-                butuhTanggal() ? dpSampai.getDate() : null));
+        data.setStatus(RiwayatTtd.STATUS_MENUNGGU);
+        data.setKunci(kunciSaatIni());
         data.setJenis(jenisTerpilih());
         data.setFilter(filterTerpilih());
         data.setPeriodeDari(butuhTanggal() ? dpDari.getDate() : null);
         data.setPeriodeSampai(butuhTanggal() ? dpSampai.getDate() : null);
         data.setJumlahData(currentRawData.size());
         data.setTotalFinansial(totalFinansialSaatIni);
-        data.setPimpinan(nama);
-        data.setWaktu(LocalDateTime.now());
+        data.setAdmin(nama);
+        data.setWaktuAdmin(LocalDateTime.now());
 
         Path pdf = ttdStore.pdfTarget(data);
         Path png = null;
         try {
             Map<String, Object> params = buildParams(data);
             if (ttdPng != null) {
-                params.put("TTD_IMAGE", new ByteArrayInputStream(ttdPng));
+                params.put("TTD_ADMIN_IMAGE", new ByteArrayInputStream(ttdPng));
             }
             Files.createDirectories(pdf.getParent());
             btnTtd.setEnabled(false);
             ReportHelper.exportPdf(jrxmlPath(), currentRawData, params, pdf.toFile());
             if (ttdPng != null) {
-                png = ttdStore.simpanPng(pdf, ttdPng);
-                data.setFileTtdPng(ttdStore.pathRelatif(png));
+                png = ttdStore.simpanPngAdmin(pdf, ttdPng);
+                data.setFileTtdAdminPng(ttdStore.pathRelatif(png));
             }
             ttdStore.simpanSidecar(data, pdf);
 
+            // Pengajuan baru sudah aman; tandai yang lama secara best-effort.
+            try {
+                ttdStore.tandaiDigantikan(data.getKunci(), data.getFilePdf());
+            } catch (IOException ignored) {
+                // daftarMenunggu() tetap memilih yang terbaru per kunci.
+            }
+
             refreshStatusTtd();
-            refreshRiwayat();
+            refreshDaftarTtd();
             if (onTtdChanged != null) {
                 onTtdChanged.run();
             }
 
             Object[] opsi = {"Buka PDF", "Tutup"};
             int pilih = JOptionPane.showOptionDialog(this,
-                    "Laporan berhasil ditandatangani dan diarsipkan:\n"
+                    "Pengajuan TTD berhasil dikirim ke Pimpinan:\n"
                     + pdf.toAbsolutePath(),
-                    "Tanda Tangan Berhasil", JOptionPane.DEFAULT_OPTION,
+                    "Pengajuan Terkirim", JOptionPane.DEFAULT_OPTION,
                     JOptionPane.INFORMATION_MESSAGE, null, opsi, opsi[0]);
             if (pilih == 0) {
                 bukaPdf(data);
@@ -1116,8 +1203,8 @@ public class FormLaporan extends JPanel {
                 }
             }
             JOptionPane.showMessageDialog(this,
-                    "Gagal menandatangani laporan: " + ex.getMessage(),
-                    "Gagal Tanda Tangan", JOptionPane.ERROR_MESSAGE);
+                    "Gagal mengajukan tanda tangan: " + ex.getMessage(),
+                    "Gagal Pengajuan TTD", JOptionPane.ERROR_MESSAGE);
             refreshStatusTtd();
         } finally {
             if (btnTtd != null) {
@@ -1264,29 +1351,38 @@ public class FormLaporan extends JPanel {
         if (!Sesi.bisaLihatSemuaLaporan()) {
             return buildParams(null);
         }
-        String kunci = ttdStore.kunci(
-                jenisTerpilih(),
-                filterTerpilih(),
-                butuhTanggal() ? dpDari.getDate() : null,
-                butuhTanggal() ? dpSampai.getDate() : null);
-        return buildParams(ttdStore.cariTerbaru(kunci));
+        return buildParams(ttdStore.cariAktif(kunciSaatIni()));
     }
 
     private Map<String, Object> buildParams(RiwayatTtd ttd) {
+        boolean menunggu = ttd != null
+                && RiwayatTtd.STATUS_MENUNGGU.equals(ttd.getStatusEfektif());
+        boolean disetujui = ttd != null
+                && RiwayatTtd.STATUS_DISETUJUI.equals(ttd.getStatusEfektif());
+
+        String admin = ttd == null ? null : ttd.getAdmin();
+        String pimpinan = disetujui ? ttd.getPimpinan() : null;
+
         Map<String, Object> params = new HashMap<>();
         params.put("APP_NAME", AppConfig.APP_NAME);
         params.put("KOTA", "Bekasi");
         params.put("TGL_CETAK", LocalDate.now().format(DateTimeFormatter.ofPattern("dd MMMM yyyy", LOCALE_ID)));
-        params.put("PIMPINAN", ttd != null ? ttd.getPimpinan() : "................................");
-        params.put("TGL_TTD", ttd != null && ttd.getWaktu() != null
+        params.put("ADMIN", admin == null ? "" : admin);
+        params.put("TGL_ADMIN", ttd != null && ttd.getWaktuAdmin() != null
+                ? ttd.getWaktuAdmin().format(FMT_TTD) : "");
+        params.put("TTD_ADMIN_IMAGE", pngStream(ttd == null ? null : ttdStore.bacaPngAdmin(ttd)));
+        params.put("PIMPINAN", pimpinan == null ? "................................" : pimpinan);
+        params.put("TGL_TTD", disetujui && ttd.getWaktu() != null
                 ? ttd.getWaktu().format(FMT_TTD)
-                : "................................");
-        byte[] ttdPng = ttd == null ? null : ttdStore.bacaPng(ttd);
-        params.put("TTD_IMAGE", ttdPng == null ? null : new ByteArrayInputStream(ttdPng));
+                : (ttd == null ? "................................" : ""));
+        params.put("STATUS_PIMPINAN", menunggu ? "MENUNGGU PERSETUJUAN PIMPINAN" : "");
+        params.put("TTD_IMAGE", pngStream(disetujui ? ttdStore.bacaPng(ttd) : null));
 
-        String namaPetugas = (Sesi.userLogin != null && Sesi.userLogin.getNamaLengkap() != null)
-                ? Sesi.userLogin.getNamaLengkap() : "Kasir / Admin";
-        params.put("PETUGAS", Sesi.isPimpinan() ? "Admin / Kasir" : namaPetugas);
+        String namaPetugas = admin != null && !admin.isBlank() ? admin
+                : (Sesi.isPimpinan() ? "Admin / Kasir"
+                : (Sesi.userLogin != null && Sesi.userLogin.getNamaLengkap() != null
+                ? Sesi.userLogin.getNamaLengkap() : "Kasir / Admin"));
+        params.put("PETUGAS", namaPetugas);
 
         if (!butuhTanggal()) {
             params.put("PERIODE", "Semua Data Master");
