@@ -9,6 +9,7 @@ import model.RiwayatTtd;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -68,6 +69,56 @@ class RiwayatTtdStoreTest {
         RiwayatTtdStore store = new RiwayatTtdStore(temp.resolve("tidak-ada"));
         assertTrue(store.bacaSemua().isEmpty());
         assertNull(store.cariTerbaru("PENJUALAN|Semua|-|-"));
+    }
+
+    @Test
+    void pngSavedNextToPdfAndRoundTrips(@TempDir Path temp) throws Exception {
+        RiwayatTtdStore store = new RiwayatTtdStore(temp);
+        RiwayatTtd data = sample("Pimpinan Toko");
+        Path pdf = store.pdfTarget(data);
+        Files.createDirectories(pdf.getParent());
+        Files.write(pdf, new byte[]{1});
+
+        byte[] png = new byte[]{(byte) 0x89, 'P', 'N', 'G'};
+        Path pngPath = store.simpanPng(pdf, png);
+        assertEquals(pdf.resolveSibling(
+                pdf.getFileName().toString().replace(".pdf", ".png")), pngPath);
+
+        data.setFileTtdPng(store.pathRelatif(pngPath));
+        store.simpanSidecar(data, pdf);
+
+        RiwayatTtd loaded = store.bacaSemua().get(0);
+        assertEquals(data.getFileTtdPng(), loaded.getFileTtdPng());
+        assertArrayEquals(png, store.bacaPng(loaded));
+    }
+
+    @Test
+    void oldSidecarWithoutPngLoadsAsNull(@TempDir Path temp) throws Exception {
+        RiwayatTtdStore store = new RiwayatTtdStore(temp);
+        RiwayatTtd data = sample("Pimpinan Toko");
+        Path pdf = store.pdfTarget(data);
+        Files.createDirectories(pdf.getParent());
+        Files.write(pdf, new byte[]{1});
+        store.simpanSidecar(data, pdf);
+
+        RiwayatTtd loaded = store.bacaSemua().get(0);
+        assertNull(loaded.getFileTtdPng());
+        assertNull(store.bacaPng(loaded));
+    }
+
+    @Test
+    void missingPngFileReturnsNull(@TempDir Path temp) throws Exception {
+        RiwayatTtdStore store = new RiwayatTtdStore(temp);
+        RiwayatTtd data = sample("Pimpinan Toko");
+        Path pdf = store.pdfTarget(data);
+        Files.createDirectories(pdf.getParent());
+        Files.write(pdf, new byte[]{1});
+        data.setFileTtdPng("2026/12/tidak-ada.png");
+        store.simpanSidecar(data, pdf);
+
+        RiwayatTtd loaded = store.bacaSemua().get(0);
+        assertEquals("2026/12/tidak-ada.png", loaded.getFileTtdPng());
+        assertNull(store.bacaPng(loaded));
     }
 
     @Test

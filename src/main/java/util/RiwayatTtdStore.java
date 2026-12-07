@@ -94,6 +94,36 @@ public class RiwayatTtdStore {
         return folder(data).resolve(namaDasar(data) + ".pdf");
     }
 
+    public Path pngTarget(Path pdf) {
+        String name = pdf.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        String base = dot > 0 ? name.substring(0, dot) : name;
+        return pdf.resolveSibling(base + ".png");
+    }
+
+    public Path simpanPng(Path pdf, byte[] pngBytes) throws IOException {
+        Path target = pngTarget(pdf);
+        Files.createDirectories(target.getParent());
+        Files.write(target, pngBytes);
+        return target;
+    }
+
+    public byte[] bacaPng(RiwayatTtd data) {
+        if (data == null || data.getFileTtdPng() == null
+                || data.getFileTtdPng().isBlank()) {
+            return null;
+        }
+        Path file = resolve(data.getFileTtdPng());
+        if (!Files.isRegularFile(file)) {
+            return null;
+        }
+        try {
+            return Files.readAllBytes(file);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     public void simpanSidecar(RiwayatTtd data, Path pdf) throws IOException {
         if (data.getWaktu() == null) {
             data.setWaktu(LocalDateTime.now());
@@ -117,6 +147,9 @@ public class RiwayatTtdStore {
         p.setProperty("pimpinan", nullSafe(data.getPimpinan()));
         p.setProperty("waktu", FMT_WAKTU.format(data.getWaktu()));
         p.setProperty("file_pdf", data.getFilePdf());
+        if (data.getFileTtdPng() != null && !data.getFileTtdPng().isBlank()) {
+            p.setProperty("file_ttd_png", data.getFileTtdPng());
+        }
 
         Path sidecar = sidecarPath(absolutePdf);
         try (Writer writer = Files.newBufferedWriter(sidecar, StandardCharsets.UTF_8)) {
@@ -184,6 +217,7 @@ public class RiwayatTtdStore {
             data.setPimpinan(p.getProperty("pimpinan", ""));
             data.setWaktu(LocalDateTime.parse(waktu, FMT_WAKTU));
             data.setFilePdf(p.getProperty("file_pdf", ""));
+            data.setFileTtdPng(blankToNull(p.getProperty("file_ttd_png")));
             return data;
         } catch (Exception e) {
             return null;
@@ -222,5 +256,9 @@ public class RiwayatTtdStore {
 
     private static String nullSafe(String value) {
         return value == null ? "" : value;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 }

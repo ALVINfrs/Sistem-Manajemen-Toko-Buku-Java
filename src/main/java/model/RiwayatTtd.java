@@ -14,6 +14,7 @@ public class RiwayatTtd {
     private String pimpinan;
     private LocalDateTime waktu;
     private String filePdf;
+    private String fileTtdPng;
 
     public RiwayatTtd() {}
 
@@ -95,5 +96,13 @@ public class RiwayatTtd {
 
     public void setFilePdf(String filePdf) {
         this.filePdf = filePdf;
+    }
+
+    public String getFileTtdPng() {
+        return fileTtdPng;
+    }
+
+    public void setFileTtdPng(String fileTtdPng) {
+        this.fileTtdPng = fileTtdPng;
     }
 }
