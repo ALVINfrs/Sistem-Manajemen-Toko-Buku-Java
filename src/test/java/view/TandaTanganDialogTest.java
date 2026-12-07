@@ -10,6 +10,7 @@ import javax.swing.SwingUtilities;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -56,6 +57,41 @@ class TandaTanganDialogTest {
         });
 
         SwingUtilities.invokeAndWait(holder[0]::dispose);
+    }
+
+    @Test
+    void adminModeUsesAdminRole() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        final TandaTanganDialog[] holder = new TandaTanganDialog[1];
+
+        SwingUtilities.invokeAndWait(() -> {
+            TandaTanganDialog dialog = new TandaTanganDialog(null, "Penjualan",
+                    "11 November 2026", "Semua", 13, 1000, "Admin Toko", "Admin");
+            assertEquals("Admin", dialog.getPeran());
+            assertNotNull(find(dialog, "ttd_judul"));
+            assertNotNull(find(dialog, "ttd_peran"));
+            AbstractButton btn = (AbstractButton) find(dialog, "ttd_setuju");
+            assertNotNull(btn);
+            assertEquals("Ajukan", btn.getText());
+            holder[0] = dialog;
+        });
+
+        SwingUtilities.invokeAndWait(holder[0]::dispose);
+    }
+
+    private static Component find(Container root, String name) {
+        for (Component c : root.getComponents()) {
+            if (name.equals(c.getName())) {
+                return c;
+            }
+            if (c instanceof Container) {
+                Component found = find((Container) c, name);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private static void draw(SignaturePad pad, int... xy) {

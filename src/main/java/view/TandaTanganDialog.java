@@ -20,8 +20,8 @@ import javax.swing.SpinnerNumberModel;
 import util.NeoBrutalTheme;
 
 /**
- * Dialog konfirmasi sebelum laporan diarsipkan dan ditandatangani Pimpinan.
- * Pimpinan menggambar tanda tangan langsung dengan mouse; gambar boleh kosong
+ * Dialog konfirmasi tanda tangan laporan. Admin menggambar TTD untuk diajukan,
+ * Pimpinan menggambar TTD untuk menyetujui pengajuan Admin. Gambar boleh kosong
  * tetapi harus dikonfirmasi. Tanpa catatan, tanpa alur tolak.
  */
 public class TandaTanganDialog extends JDialog {
@@ -31,12 +31,22 @@ public class TandaTanganDialog extends JDialog {
     private static final Color PEN_BIRU = new Color(0x1E, 0x3A, 0x8A);
 
     private final SignaturePad signaturePad;
+    private final String peran;
     private boolean disetujui;
     private byte[] ttdPng;
 
     public TandaTanganDialog(Frame owner, String jenis, String periode, String filter,
             int jumlahData, double totalFinansial, String namaPimpinan) {
+        this(owner, jenis, periode, filter, jumlahData, totalFinansial,
+                namaPimpinan, "Pimpinan");
+    }
+
+    public TandaTanganDialog(Frame owner, String jenis, String periode, String filter,
+            int jumlahData, double totalFinansial, String nama, String peran) {
         super(owner, "Periksa & Tandatangani", true);
+        this.peran = peran == null || peran.isBlank() ? "Pimpinan" : peran;
+        boolean admin = "Admin".equalsIgnoreCase(this.peran);
+        setTitle(admin ? "Ajukan Tanda Tangan" : "Periksa & Tandatangani");
 
         signaturePad = new SignaturePad();
         signaturePad.setName("ttd_canvas");
@@ -47,8 +57,12 @@ public class TandaTanganDialog extends JDialog {
 
         JPanel header = new JPanel(new BorderLayout(0, 2));
         header.setOpaque(false);
-        header.add(NeoFormStyle.section("PERIKSA LAPORAN"), BorderLayout.NORTH);
-        JLabel judul = new JLabel("Periksa & Tandatangani");
+        JLabel kicker = NeoFormStyle.section(
+                admin ? "PENGAJUAN TANDA TANGAN" : "PERIKSA LAPORAN");
+        kicker.setName("ttd_peran");
+        header.add(kicker, BorderLayout.NORTH);
+        JLabel judul = new JLabel(admin ? "Ajukan Tanda Tangan" : "Periksa & Tandatangani");
+        judul.setName("ttd_judul");
         judul.setFont(NeoBrutalTheme.display(20));
         judul.setForeground(NeoBrutalTheme.INK);
         header.add(judul, BorderLayout.SOUTH);
@@ -60,7 +74,7 @@ public class TandaTanganDialog extends JDialog {
         tambahBaris(card, "Filter", filter);
         tambahBaris(card, "Jumlah Data", jumlahData + " baris");
         tambahBaris(card, "Total Finansial", "Rp " + FMT_RP.format(totalFinansial));
-        tambahBaris(card, "Pimpinan", namaPimpinan);
+        tambahBaris(card, admin ? "Admin" : "Pimpinan", nama);
 
         JPanel tengah = new JPanel(new BorderLayout(0, 10));
         tengah.setOpaque(false);
@@ -71,8 +85,9 @@ public class TandaTanganDialog extends JDialog {
         JPanel bawah = new JPanel(new BorderLayout(8, 8));
         bawah.setOpaque(false);
 
-        JLabel warning = new JLabel(
-                "<html>Tanda tangan akan ditempel di PDF dan arsip tidak bisa diubah setelah disetujui.</html>");
+        JLabel warning = new JLabel(admin
+                ? "<html>Tanda tangan Admin akan ditempel di blok kiri PDF dan dikirim ke Pimpinan untuk disetujui.</html>"
+                : "<html>Tanda tangan akan ditempel di PDF dan arsip tidak bisa diubah setelah disetujui.</html>");
         warning.setFont(NeoBrutalTheme.body(Font.PLAIN, 11));
         warning.setForeground(NeoBrutalTheme.BRAND_MAROON);
         warning.setBorder(BorderFactory.createEmptyBorder(0, 4, 4, 4));
@@ -83,7 +98,8 @@ public class TandaTanganDialog extends JDialog {
         JButton btnBatal = NeoFormStyle.button("Batal", null, NeoBrutalTheme.SECONDARY);
         btnBatal.setName("ttd_batal");
         btnBatal.addActionListener(e -> dispose());
-        JButton btnSetuju = NeoFormStyle.button("Tandatangani", null, NeoBrutalTheme.SUCCESS);
+        JButton btnSetuju = NeoFormStyle.button(
+                admin ? "Ajukan" : "Tandatangani", null, NeoBrutalTheme.SUCCESS);
         btnSetuju.setName("ttd_setuju");
         btnSetuju.addActionListener(e -> konfirmasiTandaTangan());
         aksi.add(btnBatal);
@@ -172,6 +188,10 @@ public class TandaTanganDialog extends JDialog {
 
     public boolean disetujui() {
         return disetujui;
+    }
+
+    public String getPeran() {
+        return peran;
     }
 
     /**
