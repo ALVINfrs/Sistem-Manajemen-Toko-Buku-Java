@@ -356,6 +356,7 @@ public class FormLaporan extends JPanel {
         wrap.setBorder(new NeoShadowBorder());
 
         tabCenter = new JTabbedPane();
+        tabCenter.setName("tabCenter");
         tabCenter.setFont(NeoBrutalTheme.display(12));
         tabCenter.setBackground(NeoBrutalTheme.SURFACE);
         tabCenter.setForeground(NeoBrutalTheme.INK);
@@ -411,6 +412,10 @@ public class FormLaporan extends JPanel {
             tabCenter.addTab("Riwayat TTD",
                     FontIcon.of(MaterialDesignH.HISTORY, 16, NeoBrutalTheme.INK),
                     buildRiwayatTab());
+        } else if (Sesi.isAdmin()) {
+            tabCenter.addTab("Arsip TTD",
+                    FontIcon.of(MaterialDesignH.HISTORY, 16, NeoBrutalTheme.INK),
+                    buildRiwayatTab());
         }
 
         wrap.add(tabCenter, BorderLayout.CENTER);
@@ -444,6 +449,7 @@ public class FormLaporan extends JPanel {
             }
         };
         tblRiwayat = new JTable(modelRiwayat);
+        tblRiwayat.setName("tblRiwayat");
         tblRiwayat.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         NeoTableStyle.apply(tblRiwayat);
         panel.add(NeoTableStyle.wrap(tblRiwayat), BorderLayout.CENTER);
@@ -464,6 +470,7 @@ public class FormLaporan extends JPanel {
         JButton btnBukaPdfRiwayat = styledButton("Buka PDF",
                 FontIcon.of(MaterialDesignF.FILE_PDF_BOX, 16, NeoBrutalTheme.INK),
                 NeoBrutalTheme.WARNING);
+        btnBukaPdfRiwayat.setName("btnBukaPdfRiwayat");
         btnBukaPdfRiwayat.addActionListener(e -> {
             int row = tblRiwayat.getSelectedRow();
             if (row < 0 || row >= riwayatTampil.size()) {
