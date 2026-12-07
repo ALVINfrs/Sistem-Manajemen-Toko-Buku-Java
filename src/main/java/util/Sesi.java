@@ -16,4 +16,10 @@ public class Sesi {
     public static boolean bisaTandaTangan() {
         return isPimpinan();
     }
+    public static boolean bisaMengajukanTtd() {
+        return isAdmin();
+    }
+    public static boolean bisaMenyetujuiTtd() {
+        return isPimpinan();
+    }
 }

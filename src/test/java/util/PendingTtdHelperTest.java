@@ -32,6 +32,40 @@ class PendingTtdHelperTest {
         assertEquals("Pembelian", hasil.get(0).getJenis());
     }
 
+    @Test
+    void hitungPengajuanMenungguMapsAdminFields(@TempDir Path temp) throws Exception {
+        RiwayatTtdStore store = new RiwayatTtdStore(temp);
+        RiwayatTtd data = samplePending("Admin Toko");
+        Path pdf = store.pdfTarget(data);
+        Files.createDirectories(pdf.getParent());
+        Files.write(pdf, new byte[]{1});
+        store.simpanSidecar(data, pdf);
+
+        List<PendingTtd> hasil = PendingTtdHelper.hitungPengajuanMenunggu(store);
+
+        assertEquals(1, hasil.size());
+        assertEquals("Admin Toko", hasil.get(0).getAdmin());
+        assertEquals(data.getKunci(), hasil.get(0).getKunci());
+        assertEquals(data.getWaktuAdmin(), hasil.get(0).getWaktuPengajuan());
+        assertEquals(data.getFilePdf(), hasil.get(0).getFilePdf());
+    }
+
+    private RiwayatTtd samplePending(String admin) {
+        RiwayatTtd data = new RiwayatTtd();
+        data.setKunci(RiwayatTtdStore.kunci("Penjualan", "Semua",
+                LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 6)));
+        data.setJenis("Penjualan");
+        data.setFilter("Semua");
+        data.setPeriodeDari(LocalDate.of(2026, 12, 1));
+        data.setPeriodeSampai(LocalDate.of(2026, 12, 6));
+        data.setJumlahData(13);
+        data.setTotalFinansial(123456.0);
+        data.setStatus(RiwayatTtd.STATUS_MENUNGGU);
+        data.setAdmin(admin);
+        data.setWaktuAdmin(LocalDateTime.of(2026, 12, 7, 9, 15));
+        return data;
+    }
+
     private PendingTtd pending(String jenis, String filter, int jumlah) {
         PendingTtd p = new PendingTtd();
         p.setJenis(jenis);

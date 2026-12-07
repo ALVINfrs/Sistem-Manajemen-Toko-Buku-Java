@@ -19,6 +19,7 @@ import model.LapRetur;
 import model.LapStok;
 import model.LapSupplier;
 import model.PendingTtd;
+import model.RiwayatTtd;
 
 /**
  * Menghitung laporan yang belum ditandatangani untuk satu periode.
@@ -80,12 +81,30 @@ public class PendingTtdHelper {
         return saring(kandidat, RiwayatTtdStore.defaultStore());
     }
 
+    public static List<PendingTtd> hitungPengajuanMenunggu() {
+        return hitungPengajuanMenunggu(RiwayatTtdStore.defaultStore());
+    }
+
+    public static List<PendingTtd> hitungPengajuanMenunggu(RiwayatTtdStore store) {
+        List<PendingTtd> hasil = new ArrayList<>();
+        if (store == null) {
+            return hasil;
+        }
+        for (RiwayatTtd data : store.daftarMenunggu()) {
+            PendingTtd p = PendingTtd.fromRiwayat(data);
+            if (p != null) {
+                hasil.add(p);
+            }
+        }
+        return hasil;
+    }
+
     public static List<PendingTtd> saring(List<PendingTtd> kandidat, RiwayatTtdStore store) {
         List<PendingTtd> hasil = new ArrayList<>();
         for (PendingTtd p : kandidat) {
             String kunci = RiwayatTtdStore.kunci(p.getJenis(), p.getFilter(),
                     p.getPeriodeDari(), p.getPeriodeSampai());
-            if (!store.sudahTtd(kunci)) {
+            if (!store.sudahDisetujui(kunci)) {
                 hasil.add(p);
             }
         }

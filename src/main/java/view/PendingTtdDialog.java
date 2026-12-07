@@ -28,10 +28,9 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignF;
 import org.kordamp.ikonli.swing.FontIcon;
 import util.NeoBrutalTheme;
-import util.PeriodeData;
 
 /**
- * Daftar laporan yang belum ditandatangani pada bulan data aktif.
+ * Daftar pengajuan TTD Admin yang menunggu persetujuan Pimpinan.
  * Memilih satu baris membuka Form Laporan dengan jenis/periode/filter yang sama.
  */
 public class PendingTtdDialog extends JDialog {
@@ -49,7 +48,7 @@ public class PendingTtdDialog extends JDialog {
 
     public PendingTtdDialog(Frame owner, List<PendingTtd> items,
             Consumer<PendingTtd> onPeriksa) {
-        super(owner, "Laporan Menunggu Tanda Tangan", true);
+        super(owner, "Pengajuan Menunggu Persetujuan", true);
         this.items = items == null ? new ArrayList<>() : items;
         this.onPeriksa = onPeriksa;
 
@@ -60,11 +59,11 @@ public class PendingTtdDialog extends JDialog {
 
         JPanel header = new JPanel(new BorderLayout(0, 2));
         header.setOpaque(false);
-        JLabel kicker = NeoFormStyle.section("MENUNGGU TANDA TANGAN");
-        JLabel judul = new JLabel("Laporan Menunggu Tanda Tangan");
+        JLabel kicker = NeoFormStyle.section("MENUNGGU PERSETUJUAN PIMPINAN");
+        JLabel judul = new JLabel("Pengajuan Menunggu Persetujuan");
         judul.setFont(NeoBrutalTheme.display(18));
         judul.setForeground(NeoBrutalTheme.INK);
-        JLabel subtitle = new JLabel("Periode data: " + PeriodeData.labelBulanAktif());
+        JLabel subtitle = new JLabel("Semua pengajuan yang belum disetujui.");
         subtitle.setName("pending_periode");
         subtitle.setFont(NeoBrutalTheme.mono(10));
         subtitle.setForeground(NeoBrutalTheme.TEXT_MUTED);
@@ -74,7 +73,8 @@ public class PendingTtdDialog extends JDialog {
         add(header, BorderLayout.NORTH);
 
         DefaultTableModel model = new DefaultTableModel(
-                new String[]{"Jenis", "Periode", "Filter", "Jumlah", "Total"}, 0) {
+                new String[]{"Jenis", "Periode", "Filter", "Jumlah", "Total",
+                        "Diajukan Oleh"}, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -82,9 +82,11 @@ public class PendingTtdDialog extends JDialog {
         };
         for (PendingTtd p : this.items) {
             tampil.add(p);
+            String admin = p.getAdmin() == null || p.getAdmin().isBlank()
+                    ? "-" : p.getAdmin();
             model.addRow(new Object[]{
                 p.getJenis(), periode(p.getPeriodeDari(), p.getPeriodeSampai()),
-                p.getFilter(), p.getJumlahData(), formatRp(p.getTotalFinansial())
+                p.getFilter(), p.getJumlahData(), formatRp(p.getTotalFinansial()), admin
             });
         }
         tblPending = new JTable(model);
@@ -112,7 +114,7 @@ public class PendingTtdDialog extends JDialog {
         tengah.add(scroll, BorderLayout.CENTER);
         if (tampil.isEmpty()) {
             JLabel kosong = new JLabel(
-                    "Semua laporan periode ini sudah ditandatangani.");
+                    "Tidak ada pengajuan yang menunggu persetujuan.");
             kosong.setFont(NeoBrutalTheme.body(Font.PLAIN, 11));
             kosong.setForeground(NeoBrutalTheme.TEXT_MUTED);
             tengah.add(kosong, BorderLayout.SOUTH);

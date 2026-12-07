@@ -336,7 +336,7 @@ public class FormDashboardPimpinan extends JPanel {
         JPanel chips = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         chips.setOpaque(false);
         for (String jenis : JENIS_LAPORAN) {
-            boolean sudah = sudahTtd(jenis, awalBulan, akhirBulan);
+            boolean sudah = sudahDisetujui(jenis, awalBulan, akhirBulan);
             JLabel chip = new JLabel(chipJenis(jenis) + (sudah ? " \u2713" : " \u2022"));
             chip.setName("chip_" + jenis.replaceAll("[^A-Za-z0-9]", "_"));
             chip.setFont(NeoBrutalTheme.mono(9));
@@ -352,12 +352,12 @@ public class FormDashboardPimpinan extends JPanel {
         return wrap;
     }
 
-    private boolean sudahTtd(String jenis, LocalDate awalBulan, LocalDate akhirBulan) {
+    private boolean sudahDisetujui(String jenis, LocalDate awalBulan, LocalDate akhirBulan) {
         if ("Data Master Barang".equals(jenis)) {
-            return ttdStore.sudahTtd(RiwayatTtdStore.kunci(jenis, "Buku", null, null))
-                    && ttdStore.sudahTtd(RiwayatTtdStore.kunci(jenis, "ATK", null, null));
+            return ttdStore.sudahDisetujui(RiwayatTtdStore.kunci(jenis, "Buku", null, null))
+                    && ttdStore.sudahDisetujui(RiwayatTtdStore.kunci(jenis, "ATK", null, null));
         }
-        return ttdStore.sudahTtd(
+        return ttdStore.sudahDisetujui(
                 RiwayatTtdStore.kunci(jenis, "Semua", awalBulan, akhirBulan));
     }
 
@@ -383,24 +383,27 @@ public class FormDashboardPimpinan extends JPanel {
 
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
-        JLabel title = new JLabel("Belum Ditandatangani");
+        JLabel title = new JLabel("Menunggu Persetujuan");
         title.setFont(NeoBrutalTheme.display(14));
         title.setForeground(NeoBrutalTheme.INK);
         head.add(title, BorderLayout.WEST);
         panel.add(head, BorderLayout.NORTH);
 
         modelPending = new DefaultTableModel(
-                new String[]{"Jenis", "Periode", "Filter", "Jumlah", "Total"}, 0) {
+                new String[]{"Jenis", "Periode", "Filter", "Jumlah", "Total",
+                        "Diajukan Oleh"}, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
             }
         };
-        for (PendingTtd p : PendingTtdHelper.hitungPeriode(awalBulan, akhirBulan)) {
+        for (PendingTtd p : PendingTtdHelper.hitungPengajuanMenunggu(ttdStore)) {
             pendingTampil.add(p);
+            String admin = p.getAdmin() == null || p.getAdmin().isBlank()
+                    ? "-" : p.getAdmin();
             modelPending.addRow(new Object[]{
                 p.getJenis(), periode(p.getPeriodeDari(), p.getPeriodeSampai()),
-                p.getFilter(), p.getJumlahData(), formatRp(p.getTotalFinansial())
+                p.getFilter(), p.getJumlahData(), formatRp(p.getTotalFinansial()), admin
             });
         }
         tblPending = new JTable(modelPending);
@@ -422,8 +425,8 @@ public class FormDashboardPimpinan extends JPanel {
         JPanel bawah = new JPanel(new BorderLayout(8, 0));
         bawah.setOpaque(false);
         JLabel status = new JLabel(pendingTampil.isEmpty()
-                ? "Semua laporan periode ini sudah ditandatangani."
-                : pendingTampil.size() + " laporan menunggu tanda tangan.");
+                ? "Tidak ada pengajuan yang menunggu."
+                : pendingTampil.size() + " pengajuan menunggu persetujuan.");
         status.setFont(NeoBrutalTheme.body(Font.PLAIN, 11));
         status.setForeground(NeoBrutalTheme.TEXT_MUTED);
         bawah.add(status, BorderLayout.WEST);
@@ -468,7 +471,7 @@ public class FormDashboardPimpinan extends JPanel {
                 return false;
             }
         };
-        List<RiwayatTtd> semua = ttdStore.bacaSemua();
+        List<RiwayatTtd> semua = ttdStore.daftarDisetujui();
         for (RiwayatTtd data : semua) {
             if (recentTampil.size() >= 5) {
                 break;

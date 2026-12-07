@@ -20,6 +20,8 @@ class SesiRoleTest {
         assertFalse(Sesi.isAdmin());
         assertTrue(Sesi.bisaLihatSemuaLaporan());
         assertTrue(Sesi.bisaTandaTangan());
+        assertFalse(Sesi.bisaMengajukanTtd());
+        assertTrue(Sesi.bisaMenyetujuiTtd());
     }
 
     @Test
@@ -28,6 +30,8 @@ class SesiRoleTest {
         assertFalse(Sesi.isPimpinan());
         assertTrue(Sesi.bisaLihatSemuaLaporan());
         assertFalse(Sesi.bisaTandaTangan());
+        assertTrue(Sesi.bisaMengajukanTtd());
+        assertFalse(Sesi.bisaMenyetujuiTtd());
     }
 
     @Test
@@ -36,5 +40,7 @@ class SesiRoleTest {
         assertFalse(Sesi.isPimpinan());
         assertFalse(Sesi.bisaLihatSemuaLaporan());
         assertFalse(Sesi.bisaTandaTangan());
+        assertFalse(Sesi.bisaMengajukanTtd());
+        assertFalse(Sesi.bisaMenyetujuiTtd());
     }
 }

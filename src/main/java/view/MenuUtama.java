@@ -39,7 +39,6 @@ import util.AppConfig;
 import util.Motion;
 import util.NeoBrutalTheme;
 import util.PendingTtdHelper;
-import util.PeriodeData;
 import util.Sesi;
 
 public class MenuUtama extends JFrame {
@@ -306,8 +305,7 @@ public class MenuUtama extends JFrame {
             return;
         }
         try {
-            int count = PendingTtdHelper.hitungPeriode(
-                    PeriodeData.awalBulanAktif(), PeriodeData.akhirBulanAktif()).size();
+            int count = PendingTtdHelper.hitungPengajuanMenunggu().size();
             btnNotifikasi.setText(count > 0 ? "Notifikasi (" + count + ")" : "Notifikasi");
         } catch (RuntimeException ex) {
             btnNotifikasi.setText("Notifikasi");
@@ -420,8 +418,7 @@ public class MenuUtama extends JFrame {
             btnNotifikasi.setName("btnNotifikasi");
             btnNotifikasi.setFont(NeoBrutalTheme.display(11));
             btnNotifikasi.addActionListener(e -> {
-                List<PendingTtd> pending = PendingTtdHelper.hitungPeriode(
-                        PeriodeData.awalBulanAktif(), PeriodeData.akhirBulanAktif());
+                List<PendingTtd> pending = PendingTtdHelper.hitungPengajuanMenunggu();
                 new PendingTtdDialog(MenuUtama.this, pending,
                         MenuUtama.this::bukaLaporanDariPending).setVisible(true);
                 refreshNotifikasi();
