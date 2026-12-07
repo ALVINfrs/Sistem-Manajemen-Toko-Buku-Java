@@ -12,8 +12,10 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.stream.Stream;
@@ -77,7 +79,8 @@ public class RiwayatTtdStore {
     }
 
     public Path folder(RiwayatTtd data) {
-        LocalDateTime waktu = data.getWaktu() != null ? data.getWaktu() : LocalDateTime.now();
+        LocalDateTime waktu = data.getWaktuArsip() != null
+                ? data.getWaktuArsip() : LocalDateTime.now();
         return root.resolve(String.format("%04d", waktu.getYear()))
                 .resolve(String.format("%02d", waktu.getMonthValue()));
     }
@@ -85,7 +88,8 @@ public class RiwayatTtdStore {
     public String namaDasar(RiwayatTtd data) {
         String dari = data.getPeriodeDari() == null ? "snapshot" : data.getPeriodeDari().toString();
         String sampai = data.getPeriodeSampai() == null ? "snapshot" : data.getPeriodeSampai().toString();
-        LocalDateTime waktu = data.getWaktu() != null ? data.getWaktu() : LocalDateTime.now();
+        LocalDateTime waktu = data.getWaktuArsip() != null
+                ? data.getWaktuArsip() : LocalDateTime.now();
         return "TTD_" + kodeJenis(data.getJenis()) + "_" + dari + "_" + sampai
                 + "_" + FMT_NAMA.format(waktu);
     }
@@ -124,8 +128,39 @@ public class RiwayatTtdStore {
         }
     }
 
+    public Path pngAdminTarget(Path pdf) {
+        String name = pdf.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        String base = dot > 0 ? name.substring(0, dot) : name;
+        return pdf.resolveSibling(base + "_admin.png");
+    }
+
+    public Path simpanPngAdmin(Path pdf, byte[] pngBytes) throws IOException {
+        Path target = pngAdminTarget(pdf);
+        Files.createDirectories(target.getParent());
+        Files.write(target, pngBytes);
+        return target;
+    }
+
+    public byte[] bacaPngAdmin(RiwayatTtd data) {
+        if (data == null || data.getFileTtdAdminPng() == null
+                || data.getFileTtdAdminPng().isBlank()) {
+            return null;
+        }
+        Path file = resolve(data.getFileTtdAdminPng());
+        if (!Files.isRegularFile(file)) {
+            return null;
+        }
+        try {
+            return Files.readAllBytes(file);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     public void simpanSidecar(RiwayatTtd data, Path pdf) throws IOException {
-        if (data.getWaktu() == null) {
+        if (data.getWaktu() == null
+                && RiwayatTtd.STATUS_DISETUJUI.equals(data.getStatusEfektif())) {
             data.setWaktu(LocalDateTime.now());
         }
         if (data.getKunci() == null) {
@@ -145,10 +180,20 @@ public class RiwayatTtdStore {
         p.setProperty("jumlah_data", Integer.toString(data.getJumlahData()));
         p.setProperty("total_finansial", Double.toString(data.getTotalFinansial()));
         p.setProperty("pimpinan", nullSafe(data.getPimpinan()));
-        p.setProperty("waktu", FMT_WAKTU.format(data.getWaktu()));
+        p.setProperty("status", data.getStatusEfektif());
+        p.setProperty("admin", nullSafe(data.getAdmin()));
+        if (data.getWaktu() != null) {
+            p.setProperty("waktu", FMT_WAKTU.format(data.getWaktu()));
+        }
+        if (data.getWaktuAdmin() != null) {
+            p.setProperty("waktu_admin", FMT_WAKTU.format(data.getWaktuAdmin()));
+        }
         p.setProperty("file_pdf", data.getFilePdf());
         if (data.getFileTtdPng() != null && !data.getFileTtdPng().isBlank()) {
             p.setProperty("file_ttd_png", data.getFileTtdPng());
+        }
+        if (data.getFileTtdAdminPng() != null && !data.getFileTtdAdminPng().isBlank()) {
+            p.setProperty("file_ttd_admin_png", data.getFileTtdAdminPng());
         }
 
         Path sidecar = sidecarPath(absolutePdf);
@@ -171,7 +216,7 @@ public class RiwayatTtdStore {
         } catch (IOException e) {
             return new ArrayList<>();
         }
-        hasil.sort(Comparator.comparing(RiwayatTtd::getWaktu,
+        hasil.sort(Comparator.comparing(RiwayatTtd::getWaktuArsip,
                 Comparator.nullsLast(Comparator.reverseOrder())));
         return hasil;
     }
@@ -185,8 +230,76 @@ public class RiwayatTtdStore {
         return null;
     }
 
+    public RiwayatTtd cariAktif(String kunci) {
+        for (RiwayatTtd data : bacaSemua()) {
+            if (!Objects.equals(kunci, data.getKunci())) {
+                continue;
+            }
+            if (RiwayatTtd.STATUS_DIGANTIKAN.equals(data.getStatusEfektif())) {
+                continue;
+            }
+            return data;
+        }
+        return null;
+    }
+
+    public RiwayatTtd cariMenunggu(String kunci) {
+        for (RiwayatTtd data : bacaSemua()) {
+            if (Objects.equals(kunci, data.getKunci())
+                    && RiwayatTtd.STATUS_MENUNGGU.equals(data.getStatusEfektif())) {
+                return data;
+            }
+        }
+        return null;
+    }
+
+    public boolean sudahDisetujui(String kunci) {
+        RiwayatTtd data = cariAktif(kunci);
+        return data != null
+                && RiwayatTtd.STATUS_DISETUJUI.equals(data.getStatusEfektif());
+    }
+
     public boolean sudahTtd(String kunci) {
-        return cariTerbaru(kunci) != null;
+        return sudahDisetujui(kunci);
+    }
+
+    public List<RiwayatTtd> daftarMenunggu() {
+        Map<String, RiwayatTtd> unik = new LinkedHashMap<>();
+        for (RiwayatTtd data : bacaSemua()) {
+            if (RiwayatTtd.STATUS_MENUNGGU.equals(data.getStatusEfektif())) {
+                unik.putIfAbsent(data.getKunci(), data);
+            }
+        }
+        return new ArrayList<>(unik.values());
+    }
+
+    public List<RiwayatTtd> daftarDisetujui() {
+        List<RiwayatTtd> hasil = new ArrayList<>();
+        for (RiwayatTtd data : bacaSemua()) {
+            if (RiwayatTtd.STATUS_DISETUJUI.equals(data.getStatusEfektif())) {
+                hasil.add(data);
+            }
+        }
+        return hasil;
+    }
+
+    public int tandaiDigantikan(String kunci, String kecualiFilePdf) throws IOException {
+        int count = 0;
+        for (RiwayatTtd data : bacaSemua()) {
+            if (!Objects.equals(kunci, data.getKunci())) {
+                continue;
+            }
+            if (!RiwayatTtd.STATUS_MENUNGGU.equals(data.getStatusEfektif())) {
+                continue;
+            }
+            if (kecualiFilePdf != null && kecualiFilePdf.equals(data.getFilePdf())) {
+                continue;
+            }
+            data.setStatus(RiwayatTtd.STATUS_DIGANTIKAN);
+            simpanSidecar(data, resolve(data.getFilePdf()));
+            count++;
+        }
+        return count;
     }
 
     public Path resolve(String relativePath) {
@@ -202,8 +315,7 @@ public class RiwayatTtdStore {
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             p.load(reader);
             String kunci = p.getProperty("kunci");
-            String waktu = p.getProperty("waktu");
-            if (kunci == null || waktu == null) {
+            if (kunci == null || kunci.isBlank()) {
                 return null;
             }
             RiwayatTtd data = new RiwayatTtd();
@@ -215,9 +327,13 @@ public class RiwayatTtdStore {
             data.setJumlahData(parseInt(p.getProperty("jumlah_data")));
             data.setTotalFinansial(parseDouble(p.getProperty("total_finansial")));
             data.setPimpinan(p.getProperty("pimpinan", ""));
-            data.setWaktu(LocalDateTime.parse(waktu, FMT_WAKTU));
+            data.setStatus(p.getProperty("status", RiwayatTtd.STATUS_DISETUJUI));
+            data.setAdmin(p.getProperty("admin", ""));
+            data.setWaktu(parseDateTime(p.getProperty("waktu")));
+            data.setWaktuAdmin(parseDateTime(p.getProperty("waktu_admin")));
             data.setFilePdf(p.getProperty("file_pdf", ""));
             data.setFileTtdPng(blankToNull(p.getProperty("file_ttd_png")));
+            data.setFileTtdAdminPng(blankToNull(p.getProperty("file_ttd_admin_png")));
             return data;
         } catch (Exception e) {
             return null;
@@ -236,6 +352,13 @@ public class RiwayatTtdStore {
             return null;
         }
         return LocalDate.parse(value);
+    }
+
+    private static LocalDateTime parseDateTime(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return LocalDateTime.parse(value, FMT_WAKTU);
     }
 
     private static int parseInt(String value) {

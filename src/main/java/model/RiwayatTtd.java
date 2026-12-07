@@ -4,6 +4,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public class RiwayatTtd {
+    public static final String STATUS_MENUNGGU = "MENUNGGU";
+    public static final String STATUS_DISETUJUI = "DISETUJUI";
+    public static final String STATUS_DIGANTIKAN = "DIGANTIKAN";
+
     private String kunci;
     private String jenis;
     private String filter;
@@ -15,6 +19,10 @@ public class RiwayatTtd {
     private LocalDateTime waktu;
     private String filePdf;
     private String fileTtdPng;
+    private String status;
+    private String admin;
+    private LocalDateTime waktuAdmin;
+    private String fileTtdAdminPng;
 
     public RiwayatTtd() {}
 
@@ -104,5 +112,48 @@ public class RiwayatTtd {
 
     public void setFileTtdPng(String fileTtdPng) {
         this.fileTtdPng = fileTtdPng;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public String getAdmin() {
+        return admin;
+    }
+
+    public void setAdmin(String admin) {
+        this.admin = admin;
+    }
+
+    public LocalDateTime getWaktuAdmin() {
+        return waktuAdmin;
+    }
+
+    public void setWaktuAdmin(LocalDateTime waktuAdmin) {
+        this.waktuAdmin = waktuAdmin;
+    }
+
+    public String getFileTtdAdminPng() {
+        return fileTtdAdminPng;
+    }
+
+    public void setFileTtdAdminPng(String fileTtdAdminPng) {
+        this.fileTtdAdminPng = fileTtdAdminPng;
+    }
+
+    public String getStatusEfektif() {
+        return status == null || status.isBlank() ? STATUS_DISETUJUI : status;
+    }
+
+    public LocalDateTime getWaktuArsip() {
+        if (STATUS_MENUNGGU.equals(getStatusEfektif())) {
+            return waktuAdmin != null ? waktuAdmin : waktu;
+        }
+        return waktu != null ? waktu : waktuAdmin;
     }
 }
